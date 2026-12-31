@@ -460,9 +460,9 @@ function planos(){
 let form={tipo:'perda',etapa:'Fusão',motivo:'Gás'};
 function lancar(){
   app.innerHTML = `<h2>Lançar</h2><div class="card">
-    <button class="${form.tipo==='perda'?'red':''}" onclick="form.tipo='perda';render()">Apontar Perda</button>
-    <button class="${form.tipo==='producao'?'green':''}" onclick="form.tipo='producao';render()">Apontar Produção</button>
-    <button class="${form.tipo==='retrabalho'?'orange':''}" onclick="form.tipo='retrabalho';render()">Apontar Retrabalho</button></div>
+    <button class="${form.tipo==='perda'?'red':''}" onclick="form.tipo='perda';ir('lancar')">Apontar Perda</button>
+    <button class="${form.tipo==='producao'?'green':''}" onclick="form.tipo='producao';ir('lancar')">Apontar Produção</button>
+    <button class="${form.tipo==='retrabalho'?'orange':''}" onclick="form.tipo='retrabalho';ir('lancar')">Apontar Retrabalho</button></div>
     <div class="card" id="formulario"></div><h3>Recentes</h3>
     ${[...S.perdas].reverse().map(p=>`<div class="card">
       <b>Perda:</b> ${p.qtd} peças, ${esc(S.pecas[p.modelo].modelo)}<br>
