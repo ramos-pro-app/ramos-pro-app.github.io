@@ -633,6 +633,6 @@ const pn=[...document.querySelectorAll('.pcNome')];const pf=[...document.querySe
 ;S.pecas={};pn.forEach((el,i)=>{const nome=el.value.trim();if(nome)S.pecas[nome]={modelo:nome,etapas:{fusao:numB(pf[i].value),rebarbacao:numB(pr[i].value),usinagem:numB(pu[i].value)}};});}
 function addMaquinaB(){lerBases();S.maquinas.push({nome:'Nova máquina',custoHora:0});bases();}
 function addPecaB(){lerBases();S.pecas['Novo modelo']={modelo:'Novo modelo',etapas:{fusao:0,rebarbacao:0,usinagem:0}};bases();}
-async function salvarBases(){lerBases();await salvar();alert('Bases salvas');bases();}/script>
+async function salvarBases(){lerBases();await salvar();alert('Bases salvas');bases();}</script>
 </body>
 </html>
