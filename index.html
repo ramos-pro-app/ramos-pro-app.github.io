@@ -1,0 +1,3009 @@
+
+
+
+
+<!DOCTYPE html>
+
+
+
+<html lang="pt-BR">
+
+
+
+<head>
+
+
+
+<meta charset="UTF-8">
+
+
+
+<meta name="viewport"
+content="width=device-width, initial-scale=1">
+
+
+
+<title>Ramos Pró</title>
+
+
+
+<script
+src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+
+
+<style>
+
+
+
+*{box-sizing:border-box;font-family:Arial,sans-serif}
+
+
+
+body{margin:0;background:#eef2f7;color:#10233f;padding-bottom:88px}
+
+
+
+header{background:#0b2a4a;color:#fff;padding:16px;position:sticky;top:0;z-index:5}
+
+
+
+header h1{margin:0;font-size:26px}header small{opacity:.85}
+
+
+
+main{padding:14px;max-width:760px;margin:auto}
+
+
+
+.card{background:#fff;border-radius:16px;padding:16px;margin:12px
+0;box-shadow:0 2px 8px #0002}
+
+
+
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+
+
+
+.big{font-size:24px;font-weight:bold}.label{color:#5a6b80;font-size:14px}
+
+
+
+button,.btn{background:#0b5cad;color:#fff;border:0;border-radius:14px;padding:16px;font-size:18px;font-weight:bold;width:100%;margin:6px
+0;cursor:pointer;text-align:center;display:block;text-decoration:none}
+
+
+
+button.sec{background:#dbe7f3;color:#0b2a4a}button.green{background:#159947}button.red{background:#c0392b}button.orange{background:#e67e22}
+
+
+
+button.sel{background:#0b2a4a;outline:3px solid #f2b705}
+
+
+
+input,select,textarea{width:100%;padding:15px;border:1px
+solid #b9c7d6;border-radius:12px;font-size:18px;margin:6px 0
+12px;background:#fff}
+
+
+
+label{font-weight:bold}
+
+
+
+.badge{display:inline-block;padding:5px
+10px;border-radius:20px;background:#dbe7f3;font-size:13px;font-weight:bold}
+
+
+
+.vencido{border-left:8px solid #c0392b}.hoje{border-left:8px
+solid #e67e22}
+
+
+
+nav{position:fixed;bottom:0;left:0;right:0;background:#fff;display:flex;box-shadow:0
+-2px 10px #0003;z-index:6;overflow-x:auto}
+
+
+
+nav
+button{background:#fff;color:#0b2a4a;border-radius:0;margin:0;padding:12px
+8px;font-size:13px;white-space:nowrap}
+
+
+
+nav button.ativo{background:#0b2a4a;color:#fff}
+
+
+
+.row{display:flex;gap:8px}.row>*{flex:1}
+
+
+
+table{width:100%;border-collapse:collapse}td,th{padding:9px;border-bottom:1px
+solid #dbe7f3;text-align:left}
+
+
+
+.codigo{font-size:34px;font-weight:bold;letter-spacing:4px;text-align:center}
+
+
+
+.foto{width:100%;max-height:220px;object-fit:cover;border-radius:12px}
+
+
+
+</style>
+
+
+
+</head>
+
+
+
+<body>
+
+
+
+<header><h1>Ramos Pró</h1><small
+id="sub">Carregando...</small></header>
+
+
+
+<main id="app"></main>
+
+
+
+<nav id="menu"
+style="display:none"></nav>
+
+
+
+<script>
+
+
+
+const SUPABASE_URL = 'https://nvfjmccworuuiebzmdoy.supabase.co';
+
+
+
+const SUPABASE_KEY = 'sb_publishable_Ai_gdixTogyshVqk8c9bAQ_sLs614A1';
+
+
+
+const sb = supabase.createClient(SUPABASE_URL,
+SUPABASE_KEY);
+
+
+
+const $ = id => document.getElementById(id);
+
+
+
+const esc = v => String(v ??
+'').replace(/[&<>"']/g, c =>
+
+
+
+ 
+({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+
+
+const fmt = v => (+v ||
+0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+
+
+
+const iso = d => d.toISOString().slice(0,10);
+
+
+
+const addDias = n => { const d=new Date();
+d.setDate(d.getDate()+n); return iso(d); };
+
+
+
+const app = $('app'), menu = $('menu');
+
+
+
+let usuario=null, empresa=null, perfil=null, modulo=null,
+tela='inicio';
+
+
+
+let S=null, versao=1, listaEmpresas=[];
+
+
+
+function mkPerda(id,dias,modelo,etapa,motivo,qtd){
+
+
+
+  const o={}; o.id=id;
+o.data=addDias(dias); o.modelo=modelo;
+
+
+
+  o.etapa=etapa;
+o.motivo=motivo; o.qtd=qtd; return o;
+
+
+
+}
+
+
+
+function mkProducao(id,dias,modelo,etapa,qtd){
+
+
+
+  const o={}; o.id=id;
+o.data=addDias(dias); o.modelo=modelo;
+
+
+
+  o.etapa=etapa;
+o.qtd=qtd; return o;
+
+
+
+}
+
+
+
+function estadoInicial(tipo){
+
+
+
+ 
+if(tipo==='consultoria') return {
+
+
+
+   
+empresaPerdas:{nome:'Empresa Exemplo',regime:'Lucro
+Presumido',encargos:62.2,telDiretor:'5511999990009'},
+
+
+
+   
+maquinas:[{nome:'Romi',custoHora:85,exemplo:true},{nome:'Forno',custoHora:120,exemplo:true}],
+
+
+
+    pecas:[
+
+
+
+      {modelo:'3014
+(exemplo)',etapas:{'Fusão':42.50,'Rebarbação':51.80,'Usinagem':96.40}},
+
+
+
+      {modelo:'4020
+(exemplo)',etapas:{'Fusão':28.10,'Rebarbação':34.60,'Usinagem':61.25}}
+
+
+
+    ],
+
+
+
+   
+perdas:[mkPerda(1,-1,0,'Fusão','Gás',6)],
+
+
+
+   
+producao:[mkProducao(1,-1,0,'Fusão',180)],
+
+
+
+    retrabalhos:[]
+
+
+
+  };
+
+
+
+  return {
+
+
+
+    clientes:[
+
+
+
+      {id:1,nome:'João
+Silva',tel:'5511999990001',tipo:'Diário'},
+
+
+
+     
+{id:2,nome:'Metalúrgica
+Prado',tel:'5511999990002',tipo:'Mensal',dia:'5'},
+
+
+
+     
+{id:3,nome:'Fazenda Boa
+Vista',tel:'5511999990003',tipo:'Quinzenal',dia:'15 e 30'}
+
+
+
+    ],
+
+
+
+    servicos:[
+
+
+
+     
+{id:1,cliente:1,desc:'Usinar eixo de
+40mm',preco:350,prazo:addDias(0),status:'Fazendo',tipo:'Diário',pago:false},
+
+
+
+     
+{id:2,cliente:2,desc:'Recuperar rosca da
+flange',preco:780,prazo:addDias(-1),status:'Na fila',tipo:'Mensal',pago:false},
+
+
+
+     
+{id:3,cliente:1,desc:'Fazer bucha de
+bronze',preco:240,prazo:addDias(0),status:'Pronto',tipo:'Diário',pago:false,prontoEm:iso(new
+Date())}
+
+
+
+    ],
+
+
+
+    recebidoHoje:0
+
+
+
+  };
+
+
+
+}
+
+
+
+const cli = id => S.clientes.find(c => c.id == id);
+
+
+
+const motivos = {
+
+
+
+  'Fusão':['Falta de
+enchimento','Inclusão de areia','Gás','Outro'],
+
+
+
+ 
+'Rebarbação':['Quebra','Outro'],
+
+
+
+  'Usinagem':['Perda
+no setup','Perda na usinagem','Outro']
+
+
+
+};
+
+
+
+const valorPerda = p => p.qtd *
+S.pecas[p.modelo].etapas[p.etapa];
+
+
+
+async function salvar(){
+
+
+
+  const {data,error} =
+await sb.rpc('salvar_estado',
+
+
+
+   
+{p_empresa:empresa.id, p_dados:S, p_versao:versao});
+
+
+
+  if(error){
+
+
+
+   
+if((error.message||'').includes('CONFLITO')){
+
+
+
+      alert('Outra
+pessoa salvou ao mesmo tempo. Recarregando os dados mais novos.');
+
+
+
+      await
+abrirEmpresa(empresa, perfil);
+
+
+
+    } else {
+
+
+
+      alert('Erro ao
+salvar: ' + error.message);
+
+
+
+    }
+
+
+
+    return false;
+
+
+
+  }
+
+
+
+  versao = data;
+
+
+
+  return true;
+
+
+
+}
+
+
+
+function lerFoto(input){
+
+
+
+  return new
+Promise(resolve => {
+
+
+
+    const arquivo = input.files
+&& input.files[0];
+
+
+
+    if(!arquivo)
+return resolve(null);
+
+
+
+    const img = new
+Image();
+
+
+
+    img.onload = ()
+=> {
+
+
+
+      const escala =
+Math.min(1, 800 / img.width);
+
+
+
+      const canvas =
+document.createElement('canvas');
+
+
+
+      canvas.width =
+Math.round(img.width * escala);
+
+
+
+      canvas.height =
+Math.round(img.height * escala);
+
+
+
+     
+canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
+
+
+
+     
+URL.revokeObjectURL(img.src);
+
+
+
+     
+resolve(canvas.toDataURL('image/jpeg',0.7));
+
+
+
+    };
+
+
+
+    img.onerror = ()
+=> resolve(null);
+
+
+
+    img.src =
+URL.createObjectURL(arquivo);
+
+
+
+  });
+
+
+
+}
+
+
+
+async function paginaPublica(token){
+
+
+
+ 
+menu.style.display='none';
+
+
+
+ 
+$('sub').textContent='Ramos Pró Tornearias • Orçamento';
+
+
+
+  const {data,error} =
+await sb.rpc('ver_orcamento',{p_token:token});
+
+
+
+  if(error || !data ||
+!data.length){
+
+
+
+   
+app.innerHTML='<div class="card"><h2>Orçamento não
+encontrado</h2></div>';
+
+
+
+    return;
+
+
+
+  }
+
+
+
+  const o=data[0];
+
+
+
+  app.innerHTML =
+`<div class="card"><h2>Orçamento</h2>
+
+
+
+    ${o.foto ? `<img
+class="foto" src="${o.foto}">` : ''}
+
+
+
+   
+<p><b>${esc(o.cliente_nome)}</b></p><p>${esc(o.descricao)}</p>
+
+
+
+    <p
+class="big">${fmt(o.preco)}</p>
+
+
+
+    <p>Prazo:
+${o.prazo ? o.prazo.split('-').reverse().join('/') : 'a combinar'}</p>
+
+
+
+   
+${o.status==='aguardando'
+
+
+
+      ? `<button
+class="green"
+onclick="responder('${token}',true)">Aprovar</button>
+
+
+
+         <button
+class="red"
+onclick="responder('${token}',false)">Recusar</button>`
+
+
+
+      :
+`<p><span
+class="badge">${o.status==='aprovado'?'Aprovado':'Recusado'}</span></p>
+
+
+
+         <p
+class="label">Este orçamento já foi respondido.</p>`}
+
+
+
+  </div>`;
+
+
+
+}
+
+
+
+async function responder(token,aprovar){
+
+
+
+  const {error} =
+await sb.rpc('responder_orcamento',{p_token:token,p_aprovar:aprovar});
+
+
+
+  if(error){
+alert(error.message); return; }
+
+
+
+ 
+paginaPublica(token);
+
+
+
+}
+
+
+
+function telaLogin(msg){
+
+
+
+ 
+menu.style.display='none';
+
+
+
+ 
+$('sub').textContent='Tornearias • Controle de Perdas';
+
+
+
+  app.innerHTML =
+`<div class="card"><h2>Entrar</h2>
+
+
+
+    ${msg ? `<p
+style="color:#c0392b"><b>${esc(msg)}</b></p>` :
+''}
+
+
+
+   
+<label>E-mail</label><input id="email"
+type="email" autocomplete="email">
+
+
+
+   
+<label>Senha</label><input id="senha"
+type="password" autocomplete="current-password">
+
+
+
+    <button
+onclick="entrar()">Entrar</button>
+
+
+
+    <button
+class="sec" onclick="cadastrar()">Criar conta
+nova</button></div>`;
+
+
+
+}
+
+
+
+async function entrar(){
+
+
+
+  const {data,error} =
+await sb.auth.signInWithPassword(
+
+
+
+   
+{email:$('email').value, password:$('senha').value});
+
+
+
+  if(error) return
+telaLogin('E-mail ou senha não conferem.');
+
+
+
+  usuario=data.user;
+minhasEmpresas();
+
+
+
+}
+
+
+
+async function cadastrar(){
+
+
+
+  const {data,error} =
+await sb.auth.signUp(
+
+
+
+   
+{email:$('email').value, password:$('senha').value});
+
+
+
+  if(error) return
+telaLogin(error.message);
+
+
+
+  if(!data.session)
+return telaLogin('Conta criada. Confirme o e-mail e depois entre.');
+
+
+
+  usuario=data.user;
+minhasEmpresas();
+
+
+
+}
+
+
+
+async function sair(){
+
+
+
+  await
+sb.auth.signOut();
+
+
+
+  usuario=null;
+empresa=null; telaLogin();
+
+
+
+}async function minhasEmpresas(){
+
+
+
+ 
+menu.style.display='none';
+
+
+
+  $('sub').textContent
+= usuario.email;
+
+
+
+  const {data:membros}
+= await sb.from('membros')
+
+
+
+   
+.select('perfil,empresa_id').eq('user_id',usuario.id);
+
+
+
+  listaEmpresas=[];
+
+
+
+  if(membros
+&& membros.length){
+
+
+
+    const
+{data:empresas} = await sb.from('empresas').select('*')
+
+
+
+      .in('id',
+membros.map(m=>m.empresa_id));
+
+
+
+    listaEmpresas =
+(empresas||[]).map(e =>
+
+
+
+      ({...e,
+perfil:membros.find(m=>m.empresa_id===e.id).perfil}));
+
+
+
+  }
+
+
+
+  app.innerHTML =
+`<h2>Minhas empresas</h2>
+
+
+
+   
+${listaEmpresas.map((e,i)=>`<div
+class="card"><h3>${esc(e.nome)}</h3>
+
+
+
+     
+<p><span
+class="badge">${e.tipo==='consultoria'?'Ramos Pró Controle de
+Perdas':'Ramos Pró Tornearias'}</span>
+
+
+
+      <span
+class="badge">${esc(e.perfil)}</span></p>
+
+
+
+     
+${e.perfil==='Dono'
+
+
+
+        ? `<p
+class="label">Código pra operação entrar:</p><div
+class="codigo">${esc(e.codigo_convite)}</div>`
+
+
+
+        : ''}
+
+
+
+      <button
+onclick="abrirDaLista(${i})">Abrir</button></div>`).join('')}
+
+
+
+    <div
+class="card"><h3>Criar empresa nova</h3>
+
+
+
+     
+<label>Nome</label><input id="nomeEmpresa"
+placeholder="Nome da empresa">
+
+
+
+      <button
+onclick="criarEmpresa('consultoria','Consultor')">Criar no Ramos
+Pró Controle de Perdas</button>
+
+
+
+      <button
+onclick="criarEmpresa('tornearia','Dono')">Criar no Ramos Pró
+Tornearias</button></div>
+
+
+
+    <div
+class="card"><h3>Entrar numa tornearia</h3>
+
+
+
+      <p
+class="label">Funcionário: digite o código que o dono te passou.
+Você entra como Operação.</p>
+
+
+
+      <label>Código
+de convite</label><input id="codigo"
+style="text-transform:uppercase">
+
+
+
+      <button
+class="sec" onclick="entrarComCodigo()">Entrar com
+código</button></div>
+
+
+
+    <button
+class="red" onclick="sair()">Sair da
+conta</button>`;
+
+
+
+}
+
+
+
+function abrirDaLista(i){
+
+
+
+  const e =
+listaEmpresas[i];
+
+
+
+  abrirEmpresa(e,
+e.perfil);
+
+
+
+}
+
+
+
+async function criarEmpresa(tipo,p){
+
+
+
+  const nome =
+$('nomeEmpresa').value.trim();
+
+
+
+  if(!nome) return
+alert('Escreve o nome da empresa primeiro.');
+
+
+
+  const {error} =
+await sb.rpc('criar_empresa',
+
+
+
+    {p_nome:nome,
+p_tipo:tipo, p_perfil:p, p_dados:estadoInicial(tipo)});
+
+
+
+  if(error) return
+alert(error.message);
+
+
+
+  minhasEmpresas();
+
+
+
+}
+
+
+
+async function entrarComCodigo(){
+
+
+
+  const {error} =
+await sb.rpc('entrar_com_codigo',
+
+
+
+   
+{p_codigo:$('codigo').value.trim()});
+
+
+
+  if(error) return
+alert(error.message);
+
+
+
+  minhasEmpresas();
+
+
+
+}
+
+
+
+async function abrirEmpresa(e,p){
+
+
+
+  empresa=e; perfil=p;
+
+
+
+  modulo =
+(e.tipo==='consultoria' ? 'perdas' : 'tornearia');
+
+
+
+  const {data,error} =
+await sb.from('estado').select('*').eq('empresa_id',e.id).single();
+
+
+
+  if(error) return
+alert(error.message);
+
+
+
+  S=data.dados;
+versao=data.versao;
+
+
+
+ 
+if(modulo==='tornearia') await sincronizarOrcamentos();
+
+
+
+  tela =
+(perfil==='Operação' ? 'fila' : 'inicio');
+
+
+
+  render();
+
+
+
+}
+
+
+
+async function sincronizarOrcamentos(){
+
+
+
+  const pendentes =
+S.servicos.filter(s=>s.token && s.status==='Aguardando aprovação');
+
+
+
+ 
+if(!pendentes.length) return;
+
+
+
+  const {data} = await
+sb.from('orcamentos').select('token,status,respondido_em')
+
+
+
+    .in('token', pendentes.map(s=>s.token));
+
+
+
+  let mudou=false;
+
+
+
+ 
+(data||[]).forEach(o=>{
+
+
+
+    const s =
+S.servicos.find(x=>x.token===o.token);
+
+
+
+   
+if(o.status==='aprovado'){
+
+
+
+      s.status='Na
+fila';
+
+
+
+      s.aprovadoEm=new
+Date(o.respondido_em).toLocaleString('pt-BR');
+
+
+
+      mudou=true;
+
+
+
+    }
+
+
+
+   
+if(o.status==='recusado'){ s.status='Recusado'; mudou=true; }
+
+
+
+  });
+
+
+
+  if(mudou) await
+salvar();
+
+
+
+}
+
+
+
+function render(){
+
+
+
+  $('sub').textContent
+=
+
+
+
+    (modulo==='perdas'
+? 'Controle de Perdas' : 'Tornearias') +
+
+
+
+    ' • ' +
+empresa.nome + ' • ' + perfil;
+
+
+
+ 
+menu.style.display='flex';
+
+
+
+  let itens =
+modulo==='perdas'
+
+
+
+    ? [['inicio','🏠
+Início'],['lancar','➕ Lançar'],['bases','🧱
+Bases'],['relatorios','📊 Relatórios']]
+
+
+
+    : (perfil==='Dono'
+
+
+
+      ? [['inicio','🏠
+Início'],['fila','📋 Fila'],['novo','➕
+Novo'],['clientes','👥
+Clientes'],['financeiro','💰
+Financeiro'],['planos','⚙️ Planos']]
+
+
+
+      : [['fila','📋
+Fila'],['novo','➕ Novo'],['clientes','👥
+Clientes']]);
+
+
+
+ 
+itens.push(['empresas','🏭 Empresas'],['sair','🚪
+Sair']);
+
+
+
+  menu.innerHTML =
+itens.map(i =>
+
+
+
+    `<button
+class="${tela===i[0]?'ativo':''}"
+onclick="ir('${i[0]}')">${i[1]}</button>`).join('');
+
+
+
+  const telas =
+{inicio: modulo==='perdas' ? dashPerdas : dashTornearia,
+
+
+
+    fila, novo,
+clientes:telaClientes, financeiro, planos, lancar, bases, relatorios};
+
+
+
+  (telas[tela] ||
+fila)();
+
+
+
+}
+
+
+
+function ir(t){
+
+
+
+  if(t==='sair')
+return sair();
+
+
+
+  if(t==='empresas')
+return minhasEmpresas();
+
+
+
+  tela=t; render();
+window.scrollTo(0,0);
+
+
+
+}
+
+
+
+function dashTornearia(){
+
+
+
+  const prontos =
+S.servicos.filter(s=>s.prontoEm===iso(new Date()))
+
+
+
+   
+.reduce((a,s)=>a+s.preco,0);
+
+
+
+  const receber =
+S.servicos.filter(s=>!s.pago &&
+['Pronto','Entregue'].includes(s.status))
+
+
+
+   
+.reduce((a,s)=>a+s.preco,0);
+
+
+
+  const venc =
+S.servicos.filter(s=>!s.pago && s.prazo<iso(new Date())
+&&
+
+
+
+    s.tipo==='Diário'
+&& s.status!=='Aguardando aprovação');
+
+
+
+  const
+hist=[8200,9100,7800,10400,11200,9650+prontos], max=Math.max(...hist);
+
+
+
+  app.innerHTML =
+`<h2>Dashboard</h2><div class="grid">
+
+
+
+    <div
+class="card"><div class="label">Recebido
+hoje</div><div
+class="big">${fmt(S.recebidoHoje)}</div></div>
+
+
+
+    <div
+class="card"><div class="label">Prontos hoje,
+faturado</div><div
+class="big">${fmt(prontos)}</div></div>
+
+
+
+    <div
+class="card"><div class="label">Total a
+receber</div><div
+class="big">${fmt(receber)}</div></div>
+
+
+
+    <div
+class="card"><div
+class="label">Vencidos</div><div
+class="big">${venc.length}</div></div></div>
+
+
+
+    <div
+class="card"><h3>Faturamento, últimos 6 meses</h3>
+
+
+
+   
+${hist.map((v,i)=>`<p>${i===5?'Mês atual':'Mês -'+(5-i)}:
+<b>${fmt(v)}</b></p>
+
+
+
+      <div
+style="background:#0b5cad;height:18px;border-radius:6px;width:${v/max*100}%"></div>`).join('')}
+
+
+
+   
+<p>Comparativo com mês anterior, mesmo período:
+<b>${(((hist[5]/11200)-1)*100).toFixed(1)}%</b></p></div>`;
+
+
+
+}
+
+
+
+function fila(){
+
+
+
+  app.innerHTML =
+'<h2>Fila de serviços</h2>' +
+
+
+
+   
+[...S.servicos].sort((a,b)=>a.prazo.localeCompare(b.prazo)).map(s=>{
+
+
+
+      const
+c=cli(s.cliente);
+
+
+
+      const cls =
+s.prazo<iso(new Date()) && !['Pronto','Entregue'].includes(s.status)
+
+
+
+        ? 'vencido' :
+(s.prazo===iso(new Date()) ? 'hoje' : '');
+
+
+
+      return `<div
+class="card ${cls}">
+
+
+
+        ${s.foto ?
+`<img class="foto" src="${s.foto}">` : ''}
+
+
+
+       
+<h3>${esc(s.desc)}</h3>
+
+
+
+       
+<p><b>${esc(c.nome)}</b> • ${fmt(s.preco)}<br>
+
+
+
+        Prazo:
+${s.prazo.split('-').reverse().join('/')}
+
+
+
+       
+${cls==='vencido'?'⚠️ vencido':cls==='hoje'?'⏰
+vence hoje':''}<br>
+
+
+
+        <span
+class="badge">${esc(s.status)}</span>
+
+
+
+        <span
+class="badge">${esc(s.tipo)}</span>
+
+
+
+       
+${s.pago?'<span class="badge">Pago</span>':''}</p>
+
+
+
+       
+${s.aprovadoEm?`<p class="label">Aprovado em
+${esc(s.aprovadoEm)}</p>`:''}
+
+
+
+       
+${s.baixa?`<p class="label">Baixa: ${esc(s.baixa.quem)},
+${esc(s.baixa.quando)}, ${esc(s.baixa.forma)}</p>`:''}
+
+
+
+        <div
+class="row">
+
+
+
+       
+${s.status==='Na fila'?`<button
+onclick="mudar(${s.id},'Fazendo')">Começar</button>`:''}
+
+
+
+       
+${s.status==='Fazendo'?`<button class="green"
+onclick="pronto(${s.id})">Marcar pronto</button>`:''}
+
+
+
+       
+${s.status==='Pronto'
+
+
+
+          ? `<a
+class="btn green" target="_blank"
+href="https://wa.me/${esc(c.tel)}?text=${encodeURIComponent('Olá
+'+c.nome+', seu serviço está pronto para retirada. Valor: '+fmt(s.preco)+'.')}">Avisar
+no WhatsApp</a>
+
+
+
+            
+<button
+onclick="mudar(${s.id},'Entregue')">Entregue</button>` : ''}
+
+
+
+        </div>
+
+
+
+        ${!s.pago
+&& ['Pronto','Entregue'].includes(s.status)
+
+
+
+          ?
+`<button class="orange" onclick="baixa(${s.id})">Dar
+baixa no pagamento</button>` : ''}
+
+
+
+        ${s.pago
+&& perfil==='Dono'
+
+
+
+          ?
+`<button class="red"
+onclick="estornar(${s.id})">Estornar baixa</button>` : ''}
+
+
+
+      </div>`;
+
+
+
+    }).join('');
+
+
+
+}
+
+
+
+async function mudar(id,st){
+
+
+
+ 
+S.servicos.find(s=>s.id===id).status=st;
+
+
+
+  if(await salvar())
+render();
+
+
+
+}
+
+
+
+async function pronto(id){
+
+
+
+  const
+s=S.servicos.find(s=>s.id===id);
+
+
+
+  s.status='Pronto';
+s.prontoEm=iso(new Date());
+
+
+
+  if(await salvar())
+render();
+
+
+
+}
+
+
+
+async function baixa(id){
+
+
+
+  const
+forma=prompt('Forma: Pix, dinheiro ou cartão','Pix');
+
+
+
+  if(!forma) return;
+
+
+
+  const s=S.servicos.find(s=>s.id===id);
+
+
+
+  s.pago=true;
+
+
+
+ 
+s.baixa={quem:perfil+' ('+usuario.email+')',
+
+
+
+           quando:new
+Date().toLocaleString('pt-BR'), forma};
+
+
+
+ 
+S.recebidoHoje+=s.preco;
+
+
+
+  if(await salvar())
+render();
+
+
+
+}
+
+
+
+async function estornar(id){
+
+
+
+  const
+s=S.servicos.find(s=>s.id===id);
+
+
+
+  s.pago=false;
+S.recebidoHoje-=s.preco; delete s.baixa;
+
+
+
+  if(await salvar())
+render();
+
+
+
+}
+
+
+
+function novo(){
+
+
+
+  app.innerHTML =
+`<h2>Novo serviço</h2><div class="card">
+
+
+
+   
+<label>Cliente</label>
+
+
+
+    <select
+id="ncli"
+onchange="document.getElementById('ntipo').value=cli(this.value).tipo">
+
+
+
+     
+${S.clientes.map(c=>`<option
+value="${c.id}">${esc(c.nome)}</option>`).join('')}
+
+
+
+    </select>
+
+
+
+   
+<label>Descrição</label><textarea
+id="ndesc"></textarea>
+
+
+
+    <label>Foto
+da peça</label>
+
+
+
+    <input
+type="file" id="nfoto" accept="image/*"
+capture="environment">
+
+
+
+    <label>Preço
+(R$)</label><input type="number" id="npreco"
+inputmode="decimal">
+
+
+
+   
+<label>Prazo</label><input type="date"
+id="nprazo" value="${addDias(1)}">
+
+
+
+    <label>Pagamento</label>
+
+
+
+    <select
+id="ntipo"><option>Diário</option><option>Quinzenal</option><option>Mensal</option></select>
+
+
+
+    <button
+onclick="salvarServico(false)">Salvar e entrar na
+fila</button>
+
+
+
+    <button
+class="green" onclick="salvarServico(true)">Enviar
+orçamento no WhatsApp</button></div>`;
+
+
+
+  $('ntipo').value =
+S.clientes[0].tipo;
+
+
+
+}
+
+
+
+async function salvarServico(orc){
+
+
+
+  const foto = await
+lerFoto($('nfoto'));
+
+
+
+  const s = {
+
+
+
+    id:Date.now(),
+cliente:+$('ncli').value,
+
+
+
+   
+desc:$('ndesc').value || 'Serviço',
+
+
+
+   
+preco:+$('npreco').value || 0,
+
+
+
+   
+prazo:$('nprazo').value, tipo:$('ntipo').value,
+
+
+
+    pago:false,
+foto:foto,
+
+
+
+    status: orc ?
+'Aguardando aprovação' : 'Na fila'
+
+
+
+  };
+
+
+
+  if(orc){
+
+
+
+    const
+c=cli(s.cliente);
+
+
+
+    const {data,error}
+= await sb.from('orcamentos').insert({
+
+
+
+     
+empresa_id:empresa.id, cliente_nome:c.nome,
+
+
+
+     
+descricao:s.desc, preco:s.preco, prazo:s.prazo, foto:foto
+
+
+
+   
+}).select('token').single();
+
+
+
+    if(error) return
+alert(error.message);
+
+
+
+   
+s.token=data.token;
+
+
+
+    S.servicos.push(s);
+
+
+
+    if(!(await
+salvar())) return;
+
+
+
+    const link =
+location.origin + location.pathname + '?orc=' + s.token;
+
+
+
+   
+window.open('https://wa.me/'+c.tel+'?text='+encodeURIComponent(
+
+
+
+      'Olá '+c.nome+',
+segue o orçamento do seu serviço: '+s.desc+', '+fmt(s.preco)+
+
+
+
+      '. Para aprovar
+ou recusar, toque aqui: '+link),'_blank');
+
+
+
+    ir('fila');
+
+
+
+  } else {
+
+
+
+   
+S.servicos.push(s);
+
+
+
+    if(await salvar())
+ir('fila');
+
+
+
+  }
+
+
+
+}
+
+
+
+function telaClientes(){
+
+
+
+  app.innerHTML =
+'<h2>Clientes</h2>' + S.clientes.map(c =>
+
+
+
+    `<div
+class="card"><h3>${esc(c.nome)}</h3>
+
+
+
+    
+<p>WhatsApp: ${esc(c.tel)}<br>Pagamento:
+<b>${esc(c.tipo)}</b>
+
+
+
+     ${c.dia ? '(fecha
+dia '+esc(c.dia)+')' : ''}</p></div>`).join('') +
+
+
+
+    `<div
+class="card"><h3>Novo cliente</h3>
+
+
+
+    
+<label>Nome</label><input id="cnome">
+
+
+
+    
+<label>WhatsApp</label><input id="ctel"
+inputmode="tel">
+
+
+
+    
+<label>Pagamento padrão</label>
+
+
+
+     <select
+id="ctipo"><option>Diário</option><option>Quinzenal</option><option>Mensal</option></select>
+
+
+
+     <label>Dia(s)
+de fechamento</label><input id="cdia" placeholder="Ex:
+15 e 30">
+
+
+
+     <button
+onclick="salvarCliente()">Salvar
+cliente</button></div>`;
+
+
+
+}
+
+
+
+async function salvarCliente(){
+
+
+
+ 
+S.clientes.push({id:Date.now(), nome:$('cnome').value,
+tel:$('ctel').value,
+
+
+
+   
+tipo:$('ctipo').value, dia:$('cdia').value});
+
+
+
+  if(await salvar())
+render();
+
+
+
+}
+
+
+
+function financeiro(){
+
+
+
+  const receber =
+S.servicos
+
+
+
+   
+.filter(s=>!s.pago &&
+['Pronto','Entregue'].includes(s.status))
+
+
+
+   
+.reduce((a,s)=>a+s.preco,0);
+
+
+
+  app.innerHTML =
+`<h2>Financeiro</h2><div class="grid">
+
+
+
+    <div
+class="card"><div class="label">Recebido
+hoje</div><div
+class="big">${fmt(S.recebidoHoje)}</div></div>
+
+
+
+    <div
+class="card"><div class="label">Total a
+receber</div><div
+class="big">${fmt(receber)}</div></div></div>
+
+
+
+    <div
+class="card"><h3>Fechamentos</h3>
+
+
+
+   
+${S.clientes.filter(c=>c.tipo!=='Diário').map(c=>{
+
+
+
+      const lista =
+S.servicos.filter(s=>s.cliente===c.id && !s.pago &&
+
+
+
+       
+s.status!=='Aguardando aprovação');
+
+
+
+      const total = lista.reduce((a,s)=>a+s.preco,0);
+
+
+
+      return
+`<p><b>${esc(c.nome)}</b> (${esc(c.tipo)}, fecha dia
+${esc(c.dia)})<br>
+
+
+
+       
+${lista.map(s=>esc(s.desc)+': '+fmt(s.preco)).join('<br>') ||
+'Sem serviços'}
+
+
+
+       
+<br><b>Total: ${fmt(total)}</b></p>
+
+
+
+        <a
+class="btn green" target="_blank"
+href="https://wa.me/${esc(c.tel)}?text=${encodeURIComponent('Olá
+'+c.nome+', fechamento: '+lista.map(s=>s.desc+' '+fmt(s.preco)).join('; ')+'.
+Total '+fmt(total))}">Enviar resumo no WhatsApp</a>`;
+
+
+
+    }).join('')}</div>`;
+
+
+
+}
+
+
+
+function planos(){
+
+
+
+  app.innerHTML =
+`<h2>Plano</h2><div class="card">
+
+
+
+    <p>Base:
+<b>R$ 99,90/mês</b> para 1 celular. Adicional: <b>+ R$
+30,00/mês</b>.</p>
+
+
+
+    <p>2
+celulares = R$ 129,90 • 3 = R$ 159,90 • 5 = R$ 219,90</p>
+
+
+
+   
+<label>Celulares usados</label>
+
+
+
+    <input
+type="number" value="3" min="1"
+
+
+
+     
+oninput="document.getElementById('tp').textContent=fmt(99.90+(Math.max(1,this.value)-1)*30)+'/mês'">
+
+
+
+    <p
+class="big" id="tp">${fmt(159.90)}/mês</p>
+
+
+
+    <p
+class="label">Código pra operação entrar nesta
+tornearia:</p>
+
+
+
+    <div
+class="codigo">${esc(empresa.codigo_convite)}</div></div>`;
+
+
+
+}function dashPerdas(){
+
+
+
+  const qtd =
+S.perdas.reduce((a,p)=>a+p.qtd,0);
+
+
+
+  const valor =
+S.perdas.reduce((a,p)=>a+valorPerda(p),0);
+
+
+
+  const etapas =
+['Fusão','Rebarbação','Usinagem'].map(et=>{
+
+
+
+    const prod =
+S.producao.filter(p=>p.etapa===et).reduce((a,p)=>a+p.qtd,0);
+
+
+
+    const perd =
+S.perdas.filter(p=>p.etapa===et).reduce((a,p)=>a+p.qtd,0);
+
+
+
+    return
+{et,prod,perd,pct:(prod+perd) ? perd/(prod+perd)*100 : 0};
+
+
+
+  });
+
+
+
+  const rank={};
+
+
+
+ 
+S.perdas.forEach(p=>rank[p.motivo]=(rank[p.motivo]||0)+p.qtd);
+
+
+
+  app.innerHTML =
+`<h2>Semana atual</h2><div class="grid">
+
+
+
+    <div
+class="card"><div class="label">Peças
+perdidas</div><div
+class="big">${qtd}</div></div>
+
+
+
+    <div
+class="card"><div class="label">Valor
+perdido</div><div
+class="big">${fmt(valor)}</div></div></div>
+
+
+
+    <div
+class="card"><h3>Refugo por etapa, todos os
+modelos</h3>
+
+
+
+   
+<table><tr><th>Etapa</th><th>Boas</th><th>Perdidas</th><th>%</th></tr>
+
+
+
+   
+${etapas.map(e=>`<tr><td>${e.et}</td><td>${e.prod}</td><td>${e.perd}</td><td><b>${e.pct.toFixed(1)}%</b></td></tr>`).join('')}
+
+
+
+   
+</table></div>
+
+
+
+    <div
+class="card"><h3>Ranking de motivos</h3>
+
+
+
+   
+${Object.entries(rank).sort((a,b)=>b[1]-a[1])
+
+
+
+     
+.map(([m,q])=>`<p><b>${esc(m)}</b>: ${q}
+peças</p>`).join('')}</div>`;
+
+
+
+}
+
+
+
+let form={tipo:'perda',etapa:'Fusão',motivo:'Gás'};
+
+
+
+function lancar(){
+
+
+
+  app.innerHTML =
+`<h2>Lançar</h2><div class="card">
+
+
+
+    <button
+class="${form.tipo==='perda'?'red':''}"
+onclick="form.tipo='perda';render()">Apontar Perda</button>
+
+
+
+    <button
+class="${form.tipo==='producao'?'green':''}"
+onclick="form.tipo='producao';render()">Apontar
+Produção</button>
+
+
+
+    <button
+class="${form.tipo==='retrabalho'?'orange':''}"
+onclick="form.tipo='retrabalho';render()">Apontar
+Retrabalho</button></div>
+
+
+
+    <div
+class="card"
+id="formulario"></div><h3>Recentes</h3>
+
+
+
+   
+${[...S.perdas].reverse().map(p=>`<div class="card">
+
+
+
+     
+<b>Perda:</b> ${p.qtd} peças,
+${esc(S.pecas[p.modelo].modelo)}<br>
+
+
+
+      ${esc(p.etapa)},
+${esc(p.motivo)}, ${p.data.split('-').reverse().join('/')} •
+${fmt(valorPerda(p))}
+
+
+
+      <div
+class="row">
+
+
+
+        <button
+class="sec"
+onclick="editarPerda(${p.id})">Editar</button>
+
+
+
+        <button
+class="red"
+onclick="excluirPerda(${p.id})">Excluir</button>
+
+
+
+     
+</div></div>`).join('')}`;
+
+
+
+  formulario();
+
+
+
+}
+
+
+
+async function excluirPerda(id){
+
+
+
+  if(!confirm('Excluir
+este lançamento?')) return;
+
+
+
+  S.perdas =
+S.perdas.filter(x=>x.id!==id);
+
+
+
+  if(await salvar())
+render();
+
+
+
+}
+
+
+
+function formulario(){
+
+
+
+  const modelos =
+S.pecas.map((p,i)=>`<option
+value="${i}">${esc(p.modelo)}</option>`).join('');
+
+
+
+  const f =
+$('formulario');
+
+
+
+ 
+if(form.tipo==='retrabalho'){
+
+
+
+    f.innerHTML =
+`<label>Data</label><input type="date"
+id="data" value="${iso(new Date())}">
+
+
+
+     
+<label>Modelo</label><select
+id="modelo">${modelos}</select>
+
+
+
+     
+<label>Quantidade</label><input type="number"
+id="qtd" value="1" oninput="previa()">
+
+
+
+     
+<label>Máquina</label>
+
+
+
+      <select
+id="maquina">${S.maquinas.map(m=>`<option>${esc(m.nome)}</option>`).join('')}</select>
+
+
+
+     
+<label>Horas por peça</label>
+
+
+
+      <input
+type="number" step="0.1" id="horas"
+value="2.5" oninput="previa()">
+
+
+
+      <div
+class="card" id="previa"></div>
+
+
+
+      <button
+onclick="salvarLanc(false)">Salvar</button>
+
+
+
+      <button
+class="sec" onclick="salvarLanc(true)">Salvar e lançar
+outra</button>`;
+
+
+
+  } else {
+
+
+
+    f.innerHTML =
+`<label>Data de origem</label>
+
+
+
+      <input type="date"
+id="data" value="${iso(new Date())}">
+
+
+
+     
+<label>Modelo</label><select id="modelo"
+onchange="previa()">${modelos}</select>
+
+
+
+     
+<label>Etapa</label><div class="row">
+
+
+
+     
+${['Fusão','Rebarbação','Usinagem'].map(e=>
+
+
+
+        `<button
+class="${form.etapa===e?'sel':'sec'}"
+
+
+
+          
+onclick="form.etapa='${e}';form.motivo='${motivos[e][0]}';render()">${e}</button>`).join('')}
+
+
+
+      </div>
+
+
+
+     
+${form.tipo==='perda'
+
+
+
+        ?
+`<label>Motivo</label>` + motivos[form.etapa].map(m=>
+
+
+
+           
+`<button class="${form.motivo===m?'sel':'sec'}"
+
+
+
+              
+onclick="form.motivo='${m}';render()">${m}</button>`).join('')
+
+
+
+        : ''}
+
+
+
+     
+<label>Quantidade</label><input type="number"
+id="qtd" value="1" oninput="previa()">
+
+
+
+      <div
+class="card" id="previa"></div>
+
+
+
+      <button
+onclick="salvarLanc(false)">Salvar</button>
+
+
+
+      <button
+class="sec" onclick="salvarLanc(true)">Salvar e lançar
+outra</button>`;
+
+
+
+  }
+
+
+
+  previa();
+
+
+
+}
+
+
+
+function previa(){
+
+
+
+  const
+el=$('previa'); if(!el) return;
+
+
+
+  const
+q=+$('qtd').value||0, m=+$('modelo').value;
+
+
+
+ 
+if(form.tipo==='perda'){
+
+
+
+    const
+unit=S.pecas[m].etapas[form.etapa];
+
+
+
+    el.innerHTML =
+`<b>Prévia:</b> ${q} peças, ${esc(form.motivo)},
+${esc(form.etapa)}<br>
+
+
+
+      Acumulado por
+peça: ${fmt(unit)}<br><span class="big">Total:
+${fmt(q*unit)}</span>`;
+
+
+
+  } else
+if(form.tipo==='producao'){
+
+
+
+    const
+acum=S.producao.filter(p=>p.etapa===form.etapa)
+
+
+
+     
+.reduce((a,p)=>a+p.qtd,0)+q;
+
+
+
+    el.innerHTML =
+`<b>Prévia:</b> ${esc(form.etapa)} passará a ${acum} peças boas na
+semana, todos os modelos.`;
+
+
+
+  } else {
+
+
+
+    const
+custo=S.maquinas.find(x=>x.nome===$('maquina').value).custoHora;
+
+
+
+    const
+horas=+$('horas').value||0;
+
+
+
+    el.innerHTML =
+`<b>Prévia:</b> ${(q*horas).toFixed(1)}h<br>
+
+
+
+      <span
+class="big">Custo: ${fmt(q*horas*custo)}</span>`;
+
+
+
+  }
+
+
+
+}
+
+
+
+async function salvarLanc(outra){
+
+
+
+  const base={};
+
+
+
+  base.id=Date.now();
+
+
+
+ 
+base.data=$('data').value;
+
+
+
+ 
+base.modelo=+$('modelo').value;
+
+
+
+ 
+base.qtd=+$('qtd').value||0;
+
+
+
+ 
+if(form.tipo==='perda'){
+
+
+
+    base.etapa=form.etapa;
+base.motivo=form.motivo;
+
+
+
+   
+S.perdas.push(base);
+
+
+
+  }
+
+
+
+ 
+if(form.tipo==='producao'){
+
+
+
+   
+base.etapa=form.etapa;
+
+
+
+   
+S.producao.push(base);
+
+
+
+  }
+
+
+
+ 
+if(form.tipo==='retrabalho'){
+
+
+
+   
+base.maquina=$('maquina').value;
+
+
+
+   
+base.horasPeca=+$('horas').value||0;
+
+
+
+   
+S.retrabalhos.push(base);
+
+
+
+  }
+
+
+
+  if(!(await
+salvar())) return;
+
+
+
+  alert('Salvo.');
+
+
+
+  if(outra) render();
+else ir('inicio');
+
+
+
+}
+
+
+
+async function editarPerda(id){
+
+
+
+  const
+p=S.perdas.find(x=>x.id===id);
+
+
+
+  const q=prompt('Nova
+quantidade:',p.qtd);
+
+
+
+  if(q!==null){
+p.qtd=+q||p.qtd; if(await salvar()) render(); }
+
+
+
+}
+
+
+
+function bases(){
+
+
+
+  app.innerHTML =
+`<h2>Bases</h2>
+
+
+
+    <div
+class="card"><h3>Custo hora máquina</h3>
+
+
+
+   
+${S.maquinas.map(m=>`<p><b>${esc(m.nome)}</b>:
+${fmt(m.custoHora)}/h
+
+
+
+     
+${m.exemplo?'<span
+class="badge">exemplo</span>':''}</p>`).join('')}
+
+
+
+    <p
+class="label">Operador fora dessa conta, para não
+duplicar.</p></div>
+
+
+
+    <div
+class="card"><h3>Operador</h3>
+
+
+
+    <p>Salário
+${fmt(2700)}, encargos ${S.empresaPerdas.encargos}%:
+
+
+
+   
+<b>${fmt(2700*(1+S.empresaPerdas.encargos/100)/220)}/h</b></p></div>
+
+
+
+   
+${S.pecas.map(p=>`<div class="card"><h3>Ficha,
+${esc(p.modelo)}</h3>
+
+
+
+     
+<table><tr><th>Etapa</th><th>Acumulado</th></tr>
+
+
+
+     
+${Object.entries(p.etapas).map(([e,v])=>
+
+
+
+       
+`<tr><td>${esc(e)}</td><td>${fmt(v)}</td></tr>`).join('')}
+
+
+
+      </table>
+
+
+
+      <button
+class="sec" onclick="window.print()">Imprimir /
+PDF</button></div>`).join('')}
+
+
+
+    <div
+class="card"><h3>Motivos</h3>
+
+
+
+   
+${Object.entries(motivos).map(([e,ms])=>
+
+
+
+     
+`<p><b>${esc(e)}:</b> ${ms.map(esc).join(',
+')}</p>`).join('')}</div>`;
+
+
+
+}
+
+
+
+function relatorios(){
+
+
+
+  const
+qtd=S.perdas.reduce((a,p)=>a+p.qtd,0);
+
+
+
+  const
+valor=S.perdas.reduce((a,p)=>a+valorPerda(p),0);
+
+
+
+  const
+texto=`Relatório semanal de perdas, ${empresa.nome}: ${qtd} peças,
+${fmt(valor)}.`;
+
+
+
+  app.innerHTML =
+`<h2>Relatórios</h2><div
+class="card"><h3>Semanal</h3>
+
+
+
+   
+<p>${esc(texto)}</p>
+
+
+
+    <p
+class="label">Semana 1 sem comparativo, depois comparando com as
+anteriores do mês.
+
+
+
+    Mensal compara
+meses, anual mostra os 12 meses.</p>
+
+
+
+    <button
+class="sec" onclick="window.print()">Imprimir /
+PDF</button>
+
+
+
+    <a
+class="btn green" target="_blank"
+
+
+
+      
+href="https://wa.me/${esc(S.empresaPerdas.telDiretor)}?text=${encodeURIComponent(texto)}">
+
+
+
+       Enviar à
+diretoria no WhatsApp</a>
+
+
+
+    <button
+onclick="exportar()">Exportar planilha para a
+diretoria</button></div>`;
+
+
+
+}
+
+
+
+function exportar(){
+
+
+
+  const
+linhas=[['data','modelo','etapa','motivo','quantidade','custo_acumulado','valor_total']];
+
+
+
+ 
+S.perdas.forEach(p=>linhas.push([p.data,S.pecas[p.modelo].modelo,p.etapa,p.motivo,p.qtd,
+
+
+
+   
+S.pecas[p.modelo].etapas[p.etapa].toFixed(2).replace('.',','),
+
+
+
+   
+valorPerda(p).toFixed(2).replace('.',',')]));
+
+
+
+  const
+a=document.createElement('a');
+
+
+
+ 
+a.href=URL.createObjectURL(new Blob(
+
+
+
+   
+['\ufeff'+linhas.map(l=>l.join(';')).join('\n')],{type:'text/csv'}));
+
+
+
+ 
+a.download='perdas.csv';
+
+
+
+  a.click();
+
+
+
+}
+
+
+
+(async()=>{
+
+
+
+  const token=new
+URLSearchParams(location.search).get('orc');
+
+
+
+  if(token) return
+paginaPublica(token);
+
+
+
+  const {data}=await
+sb.auth.getSession();
+
+
+
+  if(data.session){
+usuario=data.session.user; minhasEmpresas(); }
+
+
+
+  else telaLogin();
+
+
+
+})();
+
+
+
+</script>
+
+
+
+</body>
+
+
+
+</html>
+
+
+
+
