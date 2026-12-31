@@ -610,6 +610,29 @@ function exportar(){
   if(data.session){ usuario=data.session.user; minhasEmpresas(); }
   else telaLogin();
 })();
-</script>
+function bases(){const mq=S.maquinas||[];const pc=Object.values(S.pecas||{});
+;app.innerHTML=`<h2>Bases</h2><div class="card"><b>Máquinas</b>
+${mq.map(m=>`<label>Nome</label><input class="mqNome" value=" ${esc(m.nome||'')}"> <label>Custo por hora (R$)</label><input class="mqCusto" inputmode="decimal" value="${m.custoHora||0}">`).join('')}
+<button class="btn" onclick="addMaquinaB()">+ Adicionar máquina</button></div>
+<div class="card"><b>Operador</b>
+<label>Salário (R$)</label><input id="opSalario" inputmode="decimal" value="${(S.operador&&S.operador.salario)||2700}">
+<label>Encargos (%)</label><input id="opEncargos" inputmode="decimal" value="${S.empresaPerdas?S.empresaPerdas.encargos:0}">
+<label>WhatsApp da diretoria</label><input id="opWhats" inputmode="tel" value="${esc(S.empresaPerdas?S.empresaPerdas.whatsappDiretoria||'':'')}"></div>
+<div class="card"><b>Fichas de peça</b>
+${pc.map(p=>`<label>Modelo</label><input class="pcNome" value=" ${esc(p.modelo||'')}"> <label>Fusao (R$)</label><input class="pcFusao" inputmode="decimal" value=" ${p.etapas?p.etapas.fusao||0:0}"> <label>Rebarbacao (R$)</label><input class="pcReb" inputmode="decimal" value=" ${p.etapas?p.etapas.rebarbacao||0:0}"> <label>Usinagem (R$)</label><input class="pcUsi" inputmode="decimal" value="${p.etapas?p.etapas.usinagem||0:0}">`).join('')}
+<button class="btn" onclick="addPecaB()">+ Adicionar peça</button></div>
+<button class="btn" onclick="salvarBases()">Salvar bases</button>`;}
+function numB(v){return parseFloat(String(v).replace(',','.'))||0;}
+function lerBases(){const nomes=[...document.querySelectorAll('.mqNome')];const custos=[...document.querySelectorAll('.mqCusto')];
+;S.maquinas=nomes.map((el,i)=>({nome:el.value.trim(),custoHora:numB(custos[i].value)})).filter(m=>m.nome);
+;S.operador={salario:numB(document.getElementById('opSalario').value)};
+if(!S.empresaPerdas)S.empresaPerdas={};
+;S.empresaPerdas.encargos=numB(document.getElementById('opEncargos').value);
+;S.empresaPerdas.whatsappDiretoria=document.getElementById('opWhats').value.trim();
+const pn=[...document.querySelectorAll('.pcNome')];const pf=[...document.querySelectorAll('.pcFusao')];const pr=[...document.querySelectorAll('.pcReb')];const pu=[...document.querySelectorAll('.pcUsi')];
+;S.pecas={};pn.forEach((el,i)=>{const nome=el.value.trim();if(nome)S.pecas[nome]={modelo:nome,etapas:{fusao:numB(pf[i].value),rebarbacao:numB(pr[i].value),usinagem:numB(pu[i].value)}};});}
+function addMaquinaB(){lerBases();S.maquinas.push({nome:'Nova máquina',custoHora:0});bases();}
+function addPecaB(){lerBases();S.pecas['Novo modelo']={modelo:'Novo modelo',etapas:{fusao:0,rebarbacao:0,usinagem:0}};bases();}
+async function salvarBases(){lerBases();await salvar();alert('Bases salvas');bases();}/script>
 </body>
 </html>
