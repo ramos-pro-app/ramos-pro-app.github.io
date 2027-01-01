@@ -727,3 +727,79 @@ function formulario(){
   previa();
 }
 </script>
+<script>
+function custoRetrab(r){
+  const m=(S.maquinas||[]).find(x=>x.nome===r.maquina);
+  return (r.qtd||0)*(r.horas||0)*(m?m.custoHora||0:0);
+}
+function persistir(){
+  for(let i=0;i<localStorage.length;i++){
+    const k=localStorage.key(i);
+    try{
+      const v=JSON.parse(localStorage.getItem(k));
+      if(v && Array.isArray(v.retrabalhos)) localStorage.setItem(k,JSON.stringify(S));
+    }catch(e){}
+  }
+}
+const salvarLancAntigo=salvarLanc;
+salvarLanc=function(outra){
+  const tipo=form.tipo, etapa=form.etapa;
+  salvarLancAntigo(outra);
+  if(tipo==='retrabalho' && S.retrabalhos && S.retrabalhos.length){
+    S.retrabalhos[S.retrabalhos.length-1].etapa=etapa;
+    persistir(); render();
+  }
+};
+if(typeof inicio==='function'){
+  const inicioAntigo=inicio;
+  inicio=function(){
+    inicioAntigo();
+    const hoje=new Date(); hoje.setHours(0,0,0,0);
+    const seg=new Date(hoje); seg.setDate(hoje.getDate()-((hoje.getDay()+6)%7));
+    const naSemana=d=>new Date(d+'T12:00:00')>=seg;
+    const ret=(S.retrabalhos||[]).filter(r=>naSemana(r.data));
+    const custoRet=ret.reduce((s,r)=>s+custoRetrab(r),0);
+    const recuperadas=ret.reduce((s,r)=>s+(r.qtd||0),0);
+    const boasProd=(S.producao||[]).filter(p=>naSemana(p.data))
+      .reduce((s,p)=>s+(p.qtd||0),0);
+    const custoPerdas=(S.perdas||[]).filter(p=>naSemana(p.data))
+      .reduce((s,p)=>s+valorPerda(p),0);
+    app.innerHTML+=`<div class="card">
+      <b>Retrabalho (despesa ruim)</b><br>
+      ${recuperadas} peças recuperadas • ${fmt(custoRet)}<br>
+      ${['Fusão','Rebarbação','Usinagem'].map(e=>{
+        const c=ret.filter(r=>(r.etapa||'Usinagem')===e)
+          .reduce((s,r)=>s+custoRetrab(r),0);
+        return e+': '+fmt(c);
+      }).join('<br>')}
+      <hr>
+      <b>Total geral perdido: ${fmt(custoPerdas+custoRet)}</b><br>
+      Peças boas: ${boasProd} produção + ${recuperadas} retrabalho = ${boasProd+recuperadas}
+      </div>`;
+  };
+}
+function lancar(){
+  app.innerHTML = `<h2>Lançar</h2><div class="card">
+    <button class="${form.tipo==='perda'?'red':''}" onclick="setTipo('perda')">Apontar Perda</button>
+    <button class="${form.tipo==='producao'?'green':''}" onclick="setTipo('producao')">Apontar Produção</button>
+    <button class="${form.tipo==='retrabalho'?'orange':''}" onclick="setTipo('retrabalho')">Apontar Retrabalho</button></div>
+    <div class="card" id="formulario"></div><h3>Recentes</h3>
+    ${[...(S.retrabalhos||[])].reverse().map(r=>`<div class="card">
+      <b>Retrabalho:</b> ${r.qtd} peças recuperadas, ${esc(S.pecas[r.modelo].modelo)}<br>
+      ${esc(r.etapa||'Usinagem')}, ${esc(r.maquina)}, ${r.horas}h/peça, ${r.data.split('-').reverse().join('/')} • ${fmt(custoRetrab(r))}
+      </div>`).join('')}
+    ${[...S.perdas].reverse().map(p=>`<div class="card">
+      <b>Perda:</b> ${p.qtd} peças, ${esc(S.pecas[p.modelo].modelo)}<br>
+      ${esc(p.etapa)}, ${esc(p.motivo)}, ${p.data.split('-').reverse().join('/')} • ${fmt(valorPerda(p))}
+      <div class="row">
+        <button class="sec" onclick="editarPerda(${p.id})">Editar</button>
+        <button class="red" onclick="excluirPerda(${p.id})">Excluir</button>
+      </div></div>`).join('')}`;
+  formulario();
+}
+function formulario(){
+  const modelos = (S.pecas||[]).map((p,i)=>`<option value="${i}">${esc(p.modelo)}</option>`).join('');
+  const f = $('formulario');
+  if(form.tipo==='retrabalho'){
+    f.innerHTML = `<label>Data</label><input type="date" id="data" value="${iso(new Date())}">
+      <label>Modelo</label
