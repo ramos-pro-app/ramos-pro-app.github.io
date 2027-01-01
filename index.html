@@ -1661,3 +1661,138 @@ select#modelo{height:54px!important;overflow:hidden!important}
        existe.onclick=function(){
         form.etapa=e;
         form.motivo=(motivos[e]||['Outro'])
+<script>
+(function(){
+ for(var i=1;i<10000;i++){clearInterval(i);clearTimeout(i);}
+
+ var desejadas={
+  producao:['Fusão','Rebarbação','Usinagem','Acabamento','Pintura'],
+  perda:['Fusão','Rebarbação','Usinagem','Acabamento'],
+  retrabalho:['Usinagem','Acabamento','Pintura','Garantia']
+ };
+ var todas=['Fusão','Rebarbação','Usinagem','Acabamento','Pintura','Garantia'];
+ var aplicando=false;
+
+ function aplicar(){
+  if(aplicando)return;
+  aplicando=true;
+  try{
+   document.querySelectorAll('button').forEach(function(b){
+    var t=b.textContent.trim();
+    if(t.indexOf('🔍')>-1){b.remove();return;}
+    if(t==='🗑'||t==='✏️'||t==='✏'){
+     b.style.cssText+=';width:46px!important;height:46px!important;padding:0!important;flex:none!important;font-size:18px!important';
+     if(b.parentElement)b.parentElement.style.cssText+=';display:flex!important;align-items:center!important;gap:8px!important;flex-wrap:nowrap!important';
+    }
+   });
+
+   document.querySelectorAll('textarea').forEach(function(t){
+    if(t.value.indexOf('chavesS')>-1)t.remove();
+   });
+
+   document.querySelectorAll('select').forEach(function(s){
+    s.size=1;
+    s.removeAttribute('multiple');
+    s.style.cssText+=';height:54px!important;overflow:hidden!important;border:2px solid #888!important;border-radius:10px!important;background:#fff!important;width:100%!important;font-size:16px!important';
+    if(s.value===''&&s.options.length)s.selectedIndex=0;
+   });
+
+   if(typeof form==='undefined'||!form||!desejadas[form.tipo])return;
+   var lista=desejadas[form.tipo];
+
+   if(lista.indexOf(form.etapa)<0){
+    form.etapa=lista[0];
+    form.motivo=(motivos[form.etapa]||['Outro'])[0];
+    aplicando=false;
+    render();
+    return;
+   }
+
+   var btnU=null;
+   document.querySelectorAll('button').forEach(function(b){
+    if(b.textContent.trim()==='Usinagem')btnU=b;
+   });
+
+   if(btnU){
+    var row=btnU.parentElement;
+    Array.prototype.slice.call(row.querySelectorAll('button')).forEach(function(b){
+     var t=b.textContent.trim();
+     if(todas.indexOf(t)>-1&&lista.indexOf(t)<0)b.remove();
+    });
+
+    var atuais=Array.prototype.filter.call(row.querySelectorAll('button'),function(b){
+     return todas.indexOf(b.textContent.trim())>-1;
+    }).map(function(b){return b.textContent.trim();});
+
+    if(atuais.join('|')!==lista.join('|')){
+     lista.forEach(function(e){
+      var existe=null;
+      row.querySelectorAll('button').forEach(function(b){
+       if(b.textContent.trim()===e)existe=b;
+      });
+      if(!existe){
+       existe=document.createElement('button');
+       existe.textContent=e;
+       existe.onclick=function(){
+        form.etapa=e;
+        form.motivo=(motivos[e]||['Outro'])[0];
+        render();
+       };
+      }
+      row.appendChild(existe);
+     });
+    }
+
+    row.querySelectorAll('button').forEach(function(b){
+     if(todas.indexOf(b.textContent.trim())<0)return;
+     var cls=form.etapa===b.textContent.trim()?'sel':'sec';
+     if(b.className!==cls)b.className=cls;
+    });
+   }
+
+   if(form.tipo==='retrabalho'&&(form.etapa==='Garantia'||form.etapa==='Pintura')){
+    document.querySelectorAll('label').forEach(function(l){
+     if(l.textContent.indexOf('Horas por peça')>-1){
+      l.style.display='none';
+      if(l.nextElementSibling)l.nextElementSibling.style.display='none';
+     }
+    });
+
+    if(!document.getElementById('camposGarantia')){
+     var maq=document.getElementById('maquina');
+     if(maq){
+      window._hg=window._hg||{hMaq:'',hOp:'',hPint:''};
+      var div=document.createElement('div');
+      div.id='camposGarantia';
+      var html='';
+      if(form.etapa==='Garantia'){
+       html+='<label>Horas de máquina por peça</label><input id="hMaq" type="number" step="0.1" min="0" value="'+window._hg.hMaq+'">';
+       html+='<label>Horas do operador (conserto) por peça</label><input id="hOp" type="number" step="0.1" min="0" value="'+window._hg.hOp+'">';
+      }
+      html+='<label>Horas de pintura por peça</label><input id="hPint" type="number" step="0.1" min="0" value="'+window._hg.hPint+'">';
+      div.innerHTML=html;
+      maq.parentElement.insertBefore(div,maq.nextSibling);
+      div.querySelectorAll('input').forEach(function(inp){
+       inp.style.cssText='width:100%;padding:12px;border:2px solid #888;border-radius:10px;font-size:16px;box-sizing:border-box';
+       inp.oninput=function(){window._hg[inp.id]=inp.value;};
+      });
+     }
+    }
+   }
+  }catch(e){}
+  aplicando=false;
+ }
+
+ if(typeof render==='function'&&!window._renderAjustado){
+  window._renderAjustado=true;
+  var renderOriginal=render;
+  render=function(){
+   var r=renderOriginal.apply(this,arguments);
+   aplicar();
+   return r;
+  };
+ }
+
+ aplicar();
+})();
+</script>
