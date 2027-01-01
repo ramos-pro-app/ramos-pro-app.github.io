@@ -1459,3 +1459,23 @@ html,body{overflow-x:hidden!important}
  },300);
 })();
 </script>
+<script>
+(function(){
+ setInterval(function(){
+  document.querySelectorAll('textarea').forEach(function(t){
+   if(t.value.indexOf('chavesS')>-1||t.value.indexOf('campos')>-1){
+    var el=t;
+    while(el.parentElement&&el.parentElement!==document.body&&el.parentElement.id!=='app'){
+     el=el.parentElement;
+     if(el.textContent.indexOf('Fechar')>-1)break;
+    }
+    if(el!==t&&el.id!=='app')el.remove();else t.remove();
+   }
+  });
+  document.querySelectorAll('button').forEach(function(b){
+   if(b.textContent.indexOf('🔍')>-1)b.remove();
+   if(b.textContent.trim()==='Fechar'&&document.body.textContent.indexOf('Diagnóstico: toca')>-1)b.click();
+  });
+ },200);
+})();
+</script>
