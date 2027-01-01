@@ -672,3 +672,58 @@ function addMaquinaB(){lerBases();S.maquinas.push({nome:'Nova máquina',custoHor
 function addPecaB(){lerBases();S.pecas.push({modelo:'Novo modelo',etapas:{'Fusão':0,'Rebarbação':0,'Usinagem':0}});bases();}
 async function salvarBases(){lerBases();await salvar();alert('Bases salvas');bases();}
 </script>
+<script>
+function setTipo(t){form.tipo=t;ir('lancar');}
+function setEtapa(e){form.etapa=e;form.motivo=motivos[e][0];render();}
+function setMotivo(m){form.motivo=m;render();}
+function lancar(){
+  app.innerHTML = `<h2>Lançar</h2><div class="card">
+    <button class="${form.tipo==='perda'?'red':''}" onclick="setTipo('perda')">Apontar Perda</button>
+    <button class="${form.tipo==='producao'?'green':''}" onclick="setTipo('producao')">Apontar Produção</button>
+    <button class="${form.tipo==='retrabalho'?'orange':''}" onclick="setTipo('retrabalho')">Apontar Retrabalho</button></div>
+    <div class="card" id="formulario"></div><h3>Recentes</h3>
+    ${[...S.perdas].reverse().map(p=>`<div class="card">
+      <b>Perda:</b> ${p.qtd} peças, ${esc(S.pecas[p.modelo].modelo)}<br>
+      ${esc(p.etapa)}, ${esc(p.motivo)}, ${p.data.split('-').reverse().join('/')} • ${fmt(valorPerda(p))}
+      <div class="row">
+        <button class="sec" onclick="editarPerda(${p.id})">Editar</button>
+        <button class="red" onclick="excluirPerda(${p.id})">Excluir</button>
+      </div></div>`).join('')}`;
+  formulario();
+}
+function formulario(){
+  const modelos = (S.pecas||[]).map((p,i)=>`<option value="${i}">${esc(p.modelo)}</option>`).join('');
+  const f = $('formulario');
+  if(form.tipo==='retrabalho'){
+    f.innerHTML = `<label>Data</label><input type="date" id="data" value="${iso(new Date())}">
+      <label>Modelo</label><select id="modelo">${modelos}</select>
+      <label>Quantidade</label><input type="number" id="qtd" value="1" oninput="previa()">
+      <label>Máquina</label>
+      <select id="maquina">${(S.maquinas||[]).map(m=>`<option>${esc(m.nome)}</option>`).join('')}</select>
+      <label>Horas por peça</label>
+      <input type="number" step="0.1" id="horas" value="2.5" oninput="previa()">
+      <div class="card" id="previa"></div>
+      <button onclick="salvarLanc(false)">Salvar</button>
+      <button class="sec" onclick="salvarLanc(true)">Salvar e lançar outra</button>`;
+  } else {
+    f.innerHTML = `<label>Data de origem</label>
+      <input type="date" id="data" value="${iso(new Date())}">
+      <label>Modelo</label><select id="modelo" onchange="previa()">${modelos}</select>
+      <label>Etapa</label><div class="row">
+      ${['Fusão','Rebarbação','Usinagem'].map(e=>
+        `<button class="${form.etapa===e?'sel':'sec'}"
+           onclick="setEtapa('${e}')">${e}</button>`).join('')}
+      </div>
+      ${form.tipo==='perda'
+        ? `<label>Motivo</label>` + motivos[form.etapa].map(m=>
+            `<button class="${form.motivo===m?'sel':'sec'}"
+               onclick="setMotivo('${m}')">${m}</button>`).join('')
+        : ''}
+      <label>Quantidade</label><input type="number" id="qtd" value="1" oninput="previa()">
+      <div class="card" id="previa"></div>
+      <button onclick="salvarLanc(false)">Salvar</button>
+      <button class="sec" onclick="salvarLanc(true)">Salvar e lançar outra</button>`;
+  }
+  previa();
+}
+</script>
