@@ -1479,3 +1479,77 @@ html,body{overflow-x:hidden!important}
  },200);
 })();
 </script>
+<style>
+.row{flex-wrap:nowrap!important}
+.row button{flex:none!important;width:auto!important}
+.row[data-etapas="1"]{flex-wrap:wrap!important}
+.row[data-etapas="1"] button{flex:1 1 30%!important}
+select#modelo{height:54px!important;overflow:hidden!important}
+</style>
+<script>
+(function(){
+ var _salvarLancF=salvarLanc;
+ salvarLanc=async function(outra){
+  try{
+   if(typeof form!=='undefined'&&form&&form.tipo==='retrabalho'&&(form.etapa==='Garantia'||form.etapa==='Pintura')){
+    var g=function(id){var e=document.getElementById(id);return e?Number(String(e.value).replace(',','.'))||0:0;};
+    var modEl=document.getElementById('modelo');
+    var modelo=modEl&&modEl.value!==''?+modEl.value:(modEl?modEl.selectedIndex:0);
+    var qtd=+document.getElementById('qtd').value||0;
+    if(!qtd){alert('Informe a quantidade.');return;}
+    var maqEl=document.getElementById('maquina');
+    S.retrabalhos.push({
+     id:Date.now(),
+     data:document.getElementById('data').value,
+     modelo:modelo,qtd:qtd,
+     maquina:maqEl?maqEl.value:((S.maquinas[0]||{}).nome||''),
+     etapa:form.etapa,
+     horasMaquina:form.etapa==='Garantia'?g('hMaq'):0,
+     horasOperador:form.etapa==='Garantia'?g('hOp'):0,
+     horasPintura:g('hPint')
+    });
+    if(!(await salvar())){S.retrabalhos.pop();return;}
+    window._hg={hMaq:'',hOp:'',hPint:''};
+    alert('Retrabalho salvo.');
+    if(outra)render();else ir('inicio');
+    return;
+   }
+  }catch(e){alert('Falha ao salvar: '+e.message);return;}
+  return _salvarLancF(outra);
+ };
+ setInterval(function(){
+  try{
+   var mod=document.getElementById('modelo');
+   if(mod&&mod.tagName==='SELECT'){
+    mod.removeAttribute('multiple');mod.size=1;
+    if(mod.value===''&&mod.options.length)mod.selectedIndex=0;
+   }
+   document.querySelectorAll('button').forEach(function(b){
+    if(b.textContent.trim()==='Usinagem')b.parentElement.setAttribute('data-etapas','1');
+   });
+   if(typeof form!=='undefined'&&form&&form.tipo==='retrabalho'&&(form.etapa==='Garantia'||form.etapa==='Pintura')){
+    document.querySelectorAll('label').forEach(function(l){
+     if(l.textContent.indexOf('Horas por peça')>-1){
+      l.style.display='none';
+      if(l.nextElementSibling)l.nextElementSibling.style.display='none';
+     }
+    });
+    document.querySelectorAll('select').forEach(function(s){
+     if(s.id!=='modelo'&&s.id!=='maquina'&&!s.options.length)s.style.display='none';
+    });
+    var campos=document.getElementById('camposGarantia');
+    var btnSalvar=null;
+    document.querySelectorAll('button').forEach(function(b){
+     if(b.textContent.trim()==='Salvar')btnSalvar=b;
+    });
+    if(campos&&btnSalvar){
+     var linhaBotoes=btnSalvar.parentElement;
+     if(linhaBotoes.parentElement&&campos.nextElementSibling!==linhaBotoes){
+      linhaBotoes.parentElement.insertBefore(campos,linhaBotoes);
+     }
+    }
+   }
+  }catch(e){}
+ },300);
+})();
+</script>
