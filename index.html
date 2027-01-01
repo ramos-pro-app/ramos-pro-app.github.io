@@ -1016,3 +1016,19 @@ fixRecentes=function(){
 _recSig='';
 fixAll();
 </script>
+<style>
+#diagS{display:none!important;}
+#recentesFix button{
+ width:auto!important;
+ min-width:48px!important;
+ padding:8px 12px!important;
+ margin:0 0 0 8px!important;
+ display:inline-block!important;
+}
+</style>
+<script>
+setInterval(function(){
+ var d=document.getElementById('diagS');
+ if(d)d.remove();
+},500);
+</script>
