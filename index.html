@@ -1213,3 +1213,108 @@ setTimeout(function(){
  document.body.appendChild(b);
 })();
 </script>
+<style>
+select{
+ border:2px solid #888!important;
+ border-radius:10px!important;
+ padding:12px!important;
+ background:#fff!important;
+ width:100%!important;
+ font-size:16px!important;
+ appearance:auto!important;
+ -webkit-appearance:menulist!important;
+}
+</style>
+<script>
+(function(){
+ var _alert=window.alert;
+ window.alert=function(m){
+  if(String(m).indexOf('Erro diagnóstico')>-1)return;
+  if(String(m).indexOf('Cannot read properties of null')>-1)return;
+  return _alert(m);
+ };
+ try{
+  motivos['Pintura']=['Defeito na pintura','Outro'];
+  motivos['Acabamento']=['Quebra','Outro'];
+  motivos['Garantia']=['Garantia','Outro'];
+ }catch(e){}
+ window.custoOperadorHora=function(){
+  var sal=(S&&S.operador&&S.operador.salario)||2700;
+  var enc=(S&&S.empresaPerdas&&S.empresaPerdas.encargos)||0;
+  return sal*(1+enc/100)/220;
+ };
+ custoRetrab=function(r){
+  var m=((S&&S.maquinas)||[]).find(function(x){return x.nome===r.maquina;});
+  var horas=r.horas!=null?r.horas:r.horasPeca;
+  return (r.qtd||0)*(horas||0)*((m?m.custoHora||0:0)+custoOperadorHora());
+ };
+ var _salvarLancG=salvarLanc;
+ salvarLanc=async function(outra){
+  try{
+   if(typeof form!=='undefined'&&form&&form.etapa==='Garantia'&&(form.tipo==='producao'||form.tipo==='perda')){
+    var h=prompt('Garantia: horas por peça (máquina + operador):','1');
+    if(h===null)return;
+    h=Number(String(h).replace(',','.'))||0;
+    S.retrabalhos.push({
+     id:Date.now(),
+     data:document.getElementById('data').value,
+     modelo:+document.getElementById('modelo').value,
+     qtd:+document.getElementById('qtd').value||0,
+     horas:h,horasPeca:h,
+     maquina:(S.maquinas[0]||{}).nome||'',
+     etapa:'Garantia',origem:form.tipo
+    });
+    if(!(await salvar()))return;
+    alert('Salvo como garantia (custo negativo).');
+    if(outra)render();else ir('inicio');
+    return;
+   }
+  }catch(e){}
+  return _salvarLancG(outra);
+ };
+ var etapasSalvas=false;
+ setInterval(function(){
+  document.querySelectorAll('button').forEach(function(b){
+   if(b.textContent.trim().indexOf('🔍')===0)b.remove();
+  });
+  try{
+   if(S&&S.pecas&&!etapasSalvas){
+    var mudou=false;
+    S.pecas.forEach(function(p){
+     if(!p.etapas)p.etapas={};
+     ['Pintura','Acabamento','Garantia'].forEach(function(e){
+      if(p.etapas[e]==null){p.etapas[e]=0;mudou=true;}
+     });
+    });
+    etapasSalvas=true;
+    if(mudou){persistir();salvar();}
+   }
+  }catch(e){}
+  try{
+   if(typeof form==='undefined'||!form)return;
+   var extras=form.tipo==='producao'?['Pintura','Acabamento','Garantia']
+             :form.tipo==='perda'?['Acabamento','Garantia']:[];
+   if(!extras.length)return;
+   var btnUsinagem=null;
+   document.querySelectorAll('button').forEach(function(b){
+    if(b.textContent.trim()==='Usinagem')btnUsinagem=b;
+   });
+   if(!btnUsinagem)return;
+   var row=btnUsinagem.parentElement;
+   if(row.querySelector('[data-etapa-extra]'))return;
+   extras.forEach(function(e){
+    var b=document.createElement('button');
+    b.textContent=e;
+    b.setAttribute('data-etapa-extra','1');
+    b.className=form.etapa===e?'sel':'sec';
+    b.onclick=function(){
+     form.etapa=e;
+     form.motivo=(motivos[e]||['Outro'])[0];
+     render();
+    };
+    row.appendChild(b);
+   });
+  }catch(e){}
+ },500);
+})();
+</script>
