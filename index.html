@@ -1437,3 +1437,25 @@ html,body{overflow-x:hidden!important}
  },400);
 })();
 </script>
+<script>
+(function(){
+ try{diag=function(){};}catch(e){}
+ try{diagnostico=function(){};}catch(e){}
+ setInterval(function(){
+  document.querySelectorAll('button').forEach(function(b){
+   if(b.textContent.indexOf('🔍')>-1)b.remove();
+  });
+  document.querySelectorAll('div').forEach(function(d){
+   if(d.children.length===0&&d.textContent.indexOf('Diagnóstico: toca')>-1){
+    var el=d;
+    for(var i=0;i<6&&el.parentElement;i++){
+     el=el.parentElement;
+     var st=getComputedStyle(el);
+     if(st.position==='fixed'||st.position==='absolute'){el.remove();return;}
+    }
+    d.remove();
+   }
+  });
+ },300);
+})();
+</script>
