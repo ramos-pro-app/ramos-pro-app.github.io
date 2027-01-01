@@ -948,3 +948,71 @@ setInterval(function(){
  }catch(e){}
 },800);
 </script>
+<script>
+function _persistir(){
+ ['persistir','salvar','salvarDados','gravar','save','salvarTudo'].forEach(function(f){
+  try{if(typeof window[f]==='function')window[f]();}catch(e){}
+ });
+ try{render();}catch(e){}
+ _recSig='';
+}
+function _nomePeca(id){
+ var p=(S.pecas||[]).find(function(x){return String(x.id)===String(id);})||(S.pecas||[])[Number(id)-1];
+ return p?(p.nome||p.modelo||p.descricao||id):id;
+}
+window.delItem=function(tipo,i){
+ if(!confirm('Excluir este lançamento?'))return;
+ S[tipo].splice(i,1); _persistir();
+};
+window.editItem=function(tipo,i){
+ var x=S[tipo][i];
+ var q=prompt('Quantidade de peças:',x.qtd!=null?x.qtd:x.quantidade);
+ if(q===null)return;
+ if(x.qtd!=null)x.qtd=Number(q);else x.quantidade=Number(q);
+ if(tipo==='retrabalhos'){
+  var h=prompt('Horas por peça:',x.horasPeca!=null?x.horasPeca:x.horas);
+  if(h!==null){x.horasPeca=Number(String(h).replace(',','.'));x.horas=x.horasPeca;}
+ }
+ _persistir();
+};
+fixRecentes=function(){
+ try{
+  var d=document.getElementById('diagS'); if(d)d.remove();
+  var head=null;
+  document.querySelectorAll('*').forEach(function(el){
+   if(el.children.length===0 && el.textContent.trim().indexOf('Recentes')===0)head=el;
+  });
+  if(!head)return;
+  var box=head.nextElementSibling||head.parentElement;
+  var all=(S.producao||[]).map(function(x,i){return{t:'producao',i:i,x:x};})
+   .concat((S.retrabalhos||[]).map(function(x,i){return{t:'retrabalhos',i:i,x:x};}))
+   .sort(function(a,b){return String(b.x.data||'').localeCompare(String(a.x.data||''))||b.i-a.i;})
+   .slice(0,30);
+  var sig=JSON.stringify(all);
+  if(sig===_recSig && document.getElementById('recentesFix'))return;
+  _recSig=sig;
+  Array.prototype.forEach.call(box.children,function(c){
+   if(c.id!=='recentesFix')c.style.display='none';
+  });
+  var old=document.getElementById('recentesFix'); if(old)old.remove();
+  var div=document.createElement('div'); div.id='recentesFix';
+  div.innerHTML=all.length?all.map(function(it){
+   var x=it.x;
+   var q=x.qtd!=null?x.qtd:x.quantidade;
+   var h=x.horasPeca!=null?x.horasPeca:x.horas;
+   var rot=it.t==='producao'?'🏭 Produção':'🔧 Retrabalho';
+   return '<div style="padding:10px;border-bottom:1px solid #eee;font-size:15px;">'
+    +rot+' · <b>'+_nomePeca(x.modelo)+'</b>'
+    +(q!=null?' · '+q+' pç':'')
+    +(it.t==='retrabalhos'&&h!=null?' · '+h+'h/pç':'')
+    +'<br><small>'+(x.data||'')+'</small> '
+    +'<button onclick="editItem(\''+it.t+'\','+it.i+')" style="float:right;margin-left:6px;padding:6px 10px;border:1px solid #ccc;border-radius:8px;background:#fff;">✏️</button>'
+    +'<button onclick="delItem(\''+it.t+'\','+it.i+')" style="float:right;padding:6px 10px;border:1px solid #ccc;border-radius:8px;background:#fff;">🗑️</button>'
+    +'</div>';
+  }).join(''):'<div style="padding:10px;">Nenhum lançamento ainda.</div>';
+  box.prepend(div);
+ }catch(e){}
+};
+_recSig='';
+fixAll();
+</script>
