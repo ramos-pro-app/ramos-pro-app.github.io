@@ -803,3 +803,56 @@ function formulario(){
   if(form.tipo==='retrabalho'){
     f.innerHTML = `<label>Data</label><input type="date" id="data" value="${iso(new Date())}">
       <label>Modelo</label
+      <select id="modelo">${modelos}</select>
+      <label>Etapa</label><div class="row">
+      ${['Fusão','Rebarbação','Usinagem'].map(e=>
+        `<button class="${form.etapa===e?'sel':'sec'}"
+           onclick="setEtapa('${e}')">${e}</button>`).join('')}
+      </div>
+      <label>Quantidade recuperada</label>
+      <input type="number" id="qtd" value="1" oninput="previa()">
+      <label>Máquina</label>
+      <select id="maquina">${(S.maquinas||[]).map(m=>`<option>${esc(m.nome)}</option>`).join('')}</select>
+      <label>Horas por peça</label>
+      <input type="number" step="0.1" id="horas" value="2.5" oninput="previa()">
+      <div class="card" id="previa"></div>
+      <button onclick="salvarLanc(false)">Salvar</button>
+      <button class="sec" onclick="salvarLanc(true)">Salvar e lançar outra</button>`;
+  } else {
+    f.innerHTML = `<label>Data de origem</label>
+      <input type="date" id="data" value="${iso(new Date())}">
+      <label>Modelo</label><select id="modelo" onchange="previa()">${modelos}</select>
+      <label>Etapa</label><div class="row">
+      ${['Fusão','Rebarbação','Usinagem'].map(e=>
+        `<button class="${form.etapa===e?'sel':'sec'}"
+           onclick="setEtapa('${e}')">${e}</button>`).join('')}
+      </div>
+      ${form.tipo==='perda'
+        ? `<label>Motivo</label>` + motivos[form.etapa].map(m=>
+            `<button class="${form.motivo===m?'sel':'sec'}"
+               onclick="setMotivo('${m}')">${m}</button>`).join('')
+        : ''}
+      <label>Quantidade</label>
+      <input type="number" id="qtd" value="1" oninput="previa()">
+      <div class="card" id="previa"></div>
+      <button onclick="salvarLanc(false)">Salvar</button>
+      <button class="sec" onclick="salvarLanc(true)">Salvar e lançar outra</button>`;
+  }
+  previa();
+}
+</script>
+<script>
+const lancarDiag = lancar;
+lancar = function(){
+  lancarDiag();
+  const info = Object.keys(S).map(k =>
+    k + ': ' + (Array.isArray(S[k]) ? S[k].length + ' itens' : typeof S[k])
+  ).join('<br>');
+  const ultimos = Object.keys(S).filter(k => Array.isArray(S[k]) && S[k].length)
+    .map(k => '<b>' + k + '</b>: ' +
+      esc(JSON.stringify(S[k][S[k].length-1]).slice(0,220)))
+    .join('<br><br>');
+  app.innerHTML += '<div class="card"><b>DIAGNÓSTICO</b><br>' +
+    info + '<hr>' + ultimos + '</div>';
+};
+</script>
