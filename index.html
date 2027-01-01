@@ -856,3 +856,20 @@ lancar = function(){
     info + '<hr>' + ultimos + '</div>';
 };
 </script>
+<script>
+function normalizarRetrab(){
+  (S.retrabalhos||[]).forEach(r=>{
+    if(r.horas==null) r.horas = r.horasPeca;
+  });
+}
+normalizarRetrab();
+persistir();
+lancar = lancarDiag;
+const salvarLancAntes = salvarLanc;
+salvarLanc = function(outra){
+  salvarLancAntes(outra);
+  normalizarRetrab();
+  persistir();
+  render();
+};
+</script>
