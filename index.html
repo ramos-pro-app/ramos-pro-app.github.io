@@ -928,3 +928,23 @@ function fixAll(){fixModelo();fixRecentes();}
 fixAll();
 setInterval(fixAll,800);
 </script>
+<script>
+setInterval(function(){
+ try{
+  document.querySelectorAll('select').forEach(function(s){
+   if(s.textContent.indexOf('resina')>-1||s.textContent.indexOf('areia')>-1){
+    s.removeAttribute('multiple'); s.size=1;
+   }
+  });
+  var info=Object.keys(S).map(function(k){
+   var v=S[k];
+   return k+': '+(Array.isArray(v)?('['+v.length+']'):typeof v==='object'?'{}':v);
+  }).join(' | ');
+  var d=document.getElementById('diagS');
+  if(!d){d=document.createElement('div');d.id='diagS';
+   d.style.cssText='position:fixed;bottom:70px;left:8px;right:8px;background:#111;color:#0f0;font-size:12px;padding:8px;border-radius:8px;z-index:9999;word-break:break-all;';
+   document.body.appendChild(d);}
+  if(d.textContent!==info) d.textContent=info;
+ }catch(e){}
+},800);
+</script>
