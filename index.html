@@ -1591,3 +1591,73 @@ select#modelo{height:54px!important;overflow:hidden!important}
  },200);
 })();
 </script>
+<script>
+(function(){
+ for(var i=1;i<10000;i++){clearInterval(i);clearTimeout(i);}
+ var desejadas={
+  producao:['Fusão','Rebarbação','Usinagem','Acabamento','Pintura'],
+  perda:['Fusão','Rebarbação','Usinagem','Acabamento'],
+  retrabalho:['Usinagem','Acabamento','Pintura','Garantia']
+ };
+ var todas=['Fusão','Rebarbação','Usinagem','Acabamento','Pintura','Garantia'];
+ setInterval(function(){
+  document.querySelectorAll('button').forEach(function(b){
+   var t=b.textContent.trim();
+   if(t.indexOf('🔍')>-1)b.remove();
+   if((t==='🗑'||t==='✏️'||t==='✏')&&!b.dataset.alinhado){
+    b.dataset.alinhado='1';
+    b.style.cssText+=';width:46px!important;height:46px!important;padding:0!important;flex:none!important;font-size:18px!important';
+    if(b.parentElement)b.parentElement.style.cssText+=';display:flex!important;align-items:center!important;gap:8px!important;flex-wrap:nowrap!important';
+   }
+  });
+  document.querySelectorAll('textarea').forEach(function(t){
+   if(t.value.indexOf('chavesS')>-1){
+    var el=t;
+    while(el.parentElement&&el.parentElement!==document.body&&el.parentElement.id!=='app'){
+     el=el.parentElement;
+     if(el.textContent.indexOf('Fechar')>-1)break;
+    }
+    if(el!==t&&el.id!=='app')el.remove();else t.remove();
+   }
+  });
+  document.querySelectorAll('select').forEach(function(s){
+   if(s.size!==1)s.size=1;
+   if(s.hasAttribute('multiple'))s.removeAttribute('multiple');
+   if(!s.dataset.travado){
+    s.dataset.travado='1';
+    s.style.cssText+=';height:54px!important;overflow:hidden!important;border:2px solid #888!important;border-radius:10px!important;background:#fff!important;width:100%!important;font-size:16px!important';
+   }
+   if(s.value===''&&s.options.length)s.selectedIndex=0;
+  });
+  try{
+   if(typeof form==='undefined'||!form||!desejadas[form.tipo])return;
+   var lista=desejadas[form.tipo];
+   if(lista.indexOf(form.etapa)<0){
+    form.etapa=lista[0];
+    form.motivo=(motivos[form.etapa]||['Outro'])[0];
+    render();return;
+   }
+   var btnU=null;
+   document.querySelectorAll('button').forEach(function(b){
+    if(b.textContent.trim()==='Usinagem')btnU=b;
+   });
+   if(btnU){
+    var row=btnU.parentElement;
+    row.setAttribute('data-etapas','1');
+    Array.prototype.slice.call(row.querySelectorAll('button')).forEach(function(b){
+     var t=b.textContent.trim();
+     if(todas.indexOf(t)>-1&&lista.indexOf(t)<0)b.remove();
+    });
+    var atuais=Array.prototype.map.call(row.querySelectorAll('button'),function(b){return b.textContent.trim();});
+    if(atuais.join('|')!==lista.join('|')){
+     lista.forEach(function(e){
+      var existe=null;
+      row.querySelectorAll('button').forEach(function(b){
+       if(b.textContent.trim()===e)existe=b;
+      });
+      if(!existe){
+       existe=document.createElement('button');
+       existe.textContent=e;
+       existe.onclick=function(){
+        form.etapa=e;
+        form.motivo=(motivos[e]||['Outro'])
