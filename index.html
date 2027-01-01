@@ -662,7 +662,8 @@ function bases(){
     <button class="green" onclick="salvarBases()">Salvar Bases</button>
     <div class="card"><h3>Custo hora máquina</h3>
     ${S.maquinas.map((m,i)=>`<label>${esc(m.nome)} (R$/h)</label>
-      <input type="number" step="0.01" min="0" id="maq-${i}" value="${m.custoHora}">`).join('')}
+      <input type="number" step="0.01" min="0" id="maq-${i}" value="${m.custoHora}">
+      <button class="red" onclick="excluirMaquina(${i})">Apagar máquina ${esc(m.nome)}</button>`).join('')}
     <p class="label">Operador fora dessa conta, para não duplicar.</p>
     <button class="sec" onclick="novaMaquina()">+ Nova máquina</button></div>
     <div class="card"><h3>Operador</h3>
@@ -673,11 +674,14 @@ function bases(){
     <input type="number" step="0.1" min="0" id="encargosOp"
       value="${S.empresaPerdas.encargos || 0}">
     <p>Custo atual: <b>${fmt(custoOperador())}/h</b></p></div>
-    ${S.pecas.map((p,i)=>`<div class="card"><h3>Ficha, ${esc(p.modelo)}</h3>
+    ${S.pecas.map((p,i)=>`<div class="card"><h3>Ficha</h3>
+      <label>Nome do modelo</label>
+      <input type="text" id="nomeModelo-${i}" value="${esc(p.modelo)}">
       ${etapasPorTipo.producao.map(et=>`<label>${et}, acumulado (R$)</label>
         <input type="number" step="0.01" min="0" id="ficha-${i}-${et}"
           value="${custoEtapa(p,et)}">`).join('')}
-      <button class="sec" onclick="window.print()">Imprimir / PDF</button></div>`).join('')}
+      <button class="sec" onclick="window.print()">Imprimir / PDF</button>
+      <button class="red" onclick="excluirModelo(${i})">Apagar esta ficha</button></div>`).join('')}
     <button class="sec" onclick="novoModelo()">+ Novo modelo</button>
     <div class="card"><h3>Motivos</h3>
     <p class="label">Escreve os motivos de cada etapa separados por vírgula.</p>
@@ -685,13 +689,18 @@ function bases(){
       <input type="text" id="motivos-${et}"
         value="${esc(motivosDe(et).join(', '))}">`).join('')}
     </div>
-    <button class="green" onclick="salvarBases()">Salvar Bases</button>`;
+    <button class="green" onclick="salvarBases()">Salvar Bases</button>
+    <div class="card"><h3>Zerar lançamentos</h3>
+    <p class="label">Apaga todas as perdas, produções e retrabalhos.
+    Fichas, máquinas e bases ficam.</p>
+    <button class="red" onclick="zerarLancamentos()">Zerar lançamentos</button></div>`;
 }
 async function salvarBases(){
   S.maquinas.forEach((m,i)=>{ m.custoHora=+$('maq-'+i).value||0; delete m.exemplo; });
   S.empresaPerdas.salarioOperador=+$('salarioOp').value||0;
   S.empresaPerdas.encargos=+$('encargosOp').value||0;
   S.pecas.forEach((p,i)=>{
+    p.modelo=$('nomeModelo-'+i).value.trim() || p.modelo;
     const novas={};
     etapasPorTipo.producao.forEach(et=>{
       novas[et]=+$('ficha-'+i+'-'+et).value||0;
@@ -713,11 +722,37 @@ async function novoModelo(){
   S.pecas.push({modelo:nome.trim(), etapas:etapas});
   if(await salvar()) render();
 }
+async function excluirModelo(i){
+  const nome=S.pecas[i].modelo;
+  const total=[...S.perdas,...S.producao,...S.retrabalhos]
+    .filter(x=>x.modelo===i).length;
+  const aviso=total
+    ? 'Apagar a ficha '+nome+' e os '+total+' lançamentos dela?'
+    : 'Apagar a ficha '+nome+'?';
+  if(!confirm(aviso)) return;
+  ['perdas','producao','retrabalhos'].forEach(k=>{
+    S[k]=S[k].filter(x=>x.modelo!==i);
+    S[k].forEach(x=>{ if(x.modelo>i) x.modelo--; });
+  });
+  S.pecas.splice(i,1);
+  if(await salvar()) render();
+}
 async function novaMaquina(){
   const nome=prompt('Nome da nova máquina:');
   if(!nome) return;
   S.maquinas.push({nome:nome.trim(), custoHora:0});
   if(await salvar()) render();
+}
+async function excluirMaquina(i){
+  if(!confirm('Apagar a máquina '+S.maquinas[i].nome+'?')) return;
+  S.maquinas.splice(i,1);
+  if(await salvar()) render();
+}
+async function zerarLancamentos(){
+  if(!confirm('Zerar todos os lançamentos? Perdas, produções e retrabalhos serão apagados.')) return;
+  if(!confirm('Tem certeza? Não tem como voltar.')) return;
+  S.perdas=[]; S.producao=[]; S.retrabalhos=[];
+  if(await salvar()){ alert('Lançamentos zerados.'); render(); }
 }
 function relatorios(){
   const qtd=S.perdas.reduce((a,p)=>a+p.qtd,0);
