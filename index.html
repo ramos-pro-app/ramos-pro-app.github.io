@@ -873,3 +873,8 @@ salvarLanc = function(outra){
   render();
 };
 </script>
+<script>
+try{normalizarRetrab();}catch(e){}
+try{lancar=lancarDiag;}catch(e){}
+try{const _s=salvarLanc;salvarLanc=function(){_s();try{normalizarRetrab();}catch(e){}render();};}catch(e){}
+</script>
