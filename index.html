@@ -1553,3 +1553,41 @@ select#modelo{height:54px!important;overflow:hidden!important}
  },300);
 })();
 </script>
+<script>
+(function(){
+ setInterval(function(){
+  document.querySelectorAll('select').forEach(function(s){
+   s.removeAttribute('multiple');s.size=1;
+   s.style.setProperty('height','54px','important');
+   s.style.setProperty('overflow','hidden','important');
+   s.style.setProperty('border','2px solid #888','important');
+   s.style.setProperty('border-radius','10px','important');
+   s.style.setProperty('background','#fff','important');
+   if(s.value===''&&s.options.length)s.selectedIndex=0;
+  });
+  document.querySelectorAll('button').forEach(function(b){
+   var t=b.textContent.trim();
+   if(t==='🗑'||t==='✏️'||t==='✏'){
+    b.style.setProperty('width','46px','important');
+    b.style.setProperty('height','46px','important');
+    b.style.setProperty('padding','0','important');
+    b.style.setProperty('flex','none','important');
+    b.style.setProperty('font-size','18px','important');
+    if(b.parentElement){
+     b.parentElement.style.setProperty('display','flex','important');
+     b.parentElement.style.setProperty('align-items','center','important');
+     b.parentElement.style.setProperty('gap','8px','important');
+     b.parentElement.style.setProperty('flex-wrap','nowrap','important');
+    }
+   }
+  });
+  try{
+   var campos=document.getElementById('camposGarantia');
+   var maq=document.getElementById('maquina');
+   if(campos&&maq&&campos.previousElementSibling!==maq){
+    maq.parentElement.insertBefore(campos,maq.nextSibling);
+   }
+  }catch(e){}
+ },200);
+})();
+</script>
