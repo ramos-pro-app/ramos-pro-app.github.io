@@ -878,3 +878,53 @@ try{normalizarRetrab();}catch(e){}
 try{lancar=lancarDiag;}catch(e){}
 try{const _s=salvarLanc;salvarLanc=function(){_s();try{normalizarRetrab();}catch(e){}render();};}catch(e){}
 </script>
+<script>
+function fixModelo(){
+ try{
+  document.querySelectorAll('*').forEach(function(el){
+   if(el.children.length===0 && el.textContent.trim()==='Modelo'){
+    var c=el.nextElementSibling;
+    if(c && c.tagName!=='SELECT' && c.textContent.indexOf('resina')>-1){
+     var ops=c.textContent.split('\n').map(function(s){return s.trim();}).filter(Boolean);
+     var sel=document.createElement('select');
+     sel.id=c.id||'retModelo'; sel.className=c.className;
+     sel.style.cssText='width:100%;padding:12px;font-size:16px;border:1px solid #ccc;border-radius:8px;background:#fff;margin:4px 0 12px;';
+     ops.forEach(function(o){var op=document.createElement('option');op.value=o;op.textContent=o;sel.appendChild(op);});
+     c.replaceWith(sel);
+    }
+   }
+  });
+ }catch(e){}
+}
+var _recSig='';
+function fixRecentes(){
+ try{
+  var head=null;
+  document.querySelectorAll('*').forEach(function(el){
+   if(el.children.length===0 && el.textContent.trim().indexOf('Recentes')===0) head=el;
+  });
+  if(!head) return;
+  var box=head.nextElementSibling||head.parentElement;
+  var prod=(S.producao||S.producoes||S.lancamentos||S.apontamentos||[]).map(function(x){return{t:'🏭 Produção',x:x};});
+  var ret=(S.retrabalhos||[]).map(function(x){return{t:'🔧 Retrabalho',x:x};});
+  var all=prod.concat(ret).sort(function(a,b){
+   return String(b.x.data||b.x.date||'').localeCompare(String(a.x.data||a.x.date||''));
+  }).slice(0,20);
+  var sig=JSON.stringify(all);
+  if(sig===_recSig && document.getElementById('recentesFix')) return;
+  _recSig=sig;
+  var old=document.getElementById('recentesFix'); if(old) old.remove();
+  var div=document.createElement('div'); div.id='recentesFix';
+  div.innerHTML=all.length?all.map(function(i){
+   var x=i.x;
+   var q=x.qtd!=null?x.qtd:(x.quantidade!=null?x.quantidade:(x.pecas!=null?x.pecas:x.qtdPecas));
+   var h=x.horasPeca!=null?x.horasPeca:x.horas;
+   return '<div style="padding:10px;border-bottom:1px solid #eee;font-size:15px;">'+i.t+' · <b>'+(x.modelo||x.peca||'')+'</b>'+(q!=null?' · '+q+' pç':'')+(h!=null?' · '+h+'h/pç':'')+'<br><small>'+(x.data||x.date||'')+'</small></div>';
+  }).join(''):'<div style="padding:10px;">Nenhum lançamento ainda.</div>';
+  box.prepend(div);
+ }catch(e){}
+}
+function fixAll(){fixModelo();fixRecentes();}
+fixAll();
+setInterval(fixAll,800);
+</script>
