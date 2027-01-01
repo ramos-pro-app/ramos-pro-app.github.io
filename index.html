@@ -479,7 +479,7 @@ async function excluirPerda(id){
   if(await salvar()) render();
 }
 function formulario(){
-  const modelos = S.pecas.map((p,i)=>`<option value="${i}">${esc(p.modelo)}</option>`).join('');
+  const modelos = (S.pecas||[]).map((p,i)=>`<option value="${i}">${esc(p.modelo)}</option>`).join('');
   const f = $('formulario');
   if(form.tipo==='retrabalho'){
     f.innerHTML = `<label>Data</label><input type="date" id="data" value="${iso(new Date())}">
