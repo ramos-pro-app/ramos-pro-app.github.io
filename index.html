@@ -28,6 +28,8 @@ nav button.ativo{background:#0b2a4a;color:#fff}
 table{width:100%;border-collapse:collapse}td,th{padding:9px;border-bottom:1px solid #dbe7f3;text-align:left}
 .codigo{font-size:34px;font-weight:bold;letter-spacing:4px;text-align:center}
 .foto{width:100%;max-height:220px;object-fit:cover;border-radius:12px}
+.barra{background:#c0392b;height:20px;border-radius:6px;min-width:2px}
+.barraAzul{background:#0b5cad;height:20px;border-radius:6px;min-width:2px}
 </style>
 </head>
 <body>
@@ -45,10 +47,12 @@ const iso=d=>d.toISOString().slice(0,10);
 const addDias=n=>{const d=new Date();d.setDate(d.getDate()+n);return iso(d);};
 const app=$('app'),menu=$('menu');
 let usuario=null,empresa=null,perfil=null,modulo=null,tela='inicio';
-let S=null,versao=1,listaEmpresas=[];
+let S=null,versao=1,listaEmpresas=[],periodo='semana';
 function estadoInicial(tipo){
   if(tipo==='consultoria')return{
-    empresaPerdas:{nome:'Empresa Exemplo',regime:'Lucro Presumido',encargos:62.2,salarioOperador:2700,horasMes:220,telDiretor:'5511999990009'},
+    empresaPerdas:{nome:'Empresa Exemplo',regime:'Lucro Presumido',encargos:62.2,salarioOperador:2700,horasMes:220,precoRepintura:15,telDiretor:'5511999990009'},
+    etapasProducao:['Fusão','Rebarbação','Usinagem','Acabamento','Pintura'],
+    etapasRetrabalho:['Usinagem','Acabamento','Pintura','Repintura','Garantia'],
     maquinas:[{nome:'Romi',custoHora:85},{nome:'Forno',custoHora:120}],
     pecas:[
       {modelo:'3014 (exemplo)',etapas:{'Fusão':42.50,'Rebarbação':9.30,'Usinagem':44.60,'Acabamento':13.60,'Pintura':15.00}},
@@ -66,25 +70,28 @@ function estadoInicial(tipo){
     recebidoHoje:0};
 }
 const cli=id=>S.clientes.find(c=>c.id==id);
-const etapasPorTipo={
-  producao:['Fusão','Rebarbação','Usinagem','Acabamento','Pintura'],
-  perda:['Fusão','Rebarbação','Usinagem','Acabamento'],
-  retrabalho:['Usinagem','Acabamento','Pintura','Garantia'],
-  parada:['Parada']};
-const motivos={
+function etapasDe(tipo){
+  const prod=S.etapasProducao&&S.etapasProducao.length?S.etapasProducao:['Fusão','Rebarbação','Usinagem','Acabamento','Pintura'];
+  if(tipo==='producao')return prod;
+  if(tipo==='perda')return prod.filter(e=>e!=='Pintura').concat(['Garantia']);
+  if(tipo==='retrabalho')return S.etapasRetrabalho&&S.etapasRetrabalho.length?S.etapasRetrabalho:['Usinagem','Acabamento','Pintura','Repintura','Garantia'];
+  return['Parada'];
+}
+const motivosPadrao={
   'Fusão':['Falta de enchimento','Inclusão de areia','Gás','Outro'],
   'Rebarbação':['Quebra','Outro'],
   'Usinagem':['Perda no setup','Perda na usinagem','Outro'],
-  'Acabamento':['Quebra','Outro'],'Pintura':['Outro'],'Garantia':['Outro']};
+  'Acabamento':['Quebra','Outro'],'Pintura':['Outro'],
+  'Garantia':['Sem conserto','Outro']};
 function motivosDe(etapa){
   if(S.motivosPorEtapa&&S.motivosPorEtapa[etapa]&&S.motivosPorEtapa[etapa].length)
     return S.motivosPorEtapa[etapa];
-  return motivos[etapa]||['Outro'];
+  return motivosPadrao[etapa]||['Outro'];
 }
 function custoEtapa(peca,etapa){
   if(!peca)return 0;
-  const ordem=etapasPorTipo.producao;
-  let fim=ordem.indexOf(etapa);
+  const ordem=etapasDe('producao');
+  let fim=etapa==='Garantia'?ordem.length-1:ordem.indexOf(etapa);
   if(fim<0)fim=ordem.length-1;
   let soma=0;
   for(let i=0;i<=fim;i++)soma+=+peca.etapas[ordem[i]]||0;
@@ -101,10 +108,105 @@ function custoRetrabalho(p){
   const cm=custoMaquina(p.maquina);
   if(p.etapa==='Garantia')
     return p.qtd*((+p.hMaq||0)*cm+(+p.hOp||0)*custoOperador()+(+p.hPint||0)*cm);
+  if(p.etapa==='Repintura')
+    return p.qtd*((+p.hOp||0)*custoOperador()+(S.empresaPerdas.precoRepintura||0));
   if(p.etapa==='Pintura')return p.qtd*(+p.hPint||0)*cm;
   return p.qtd*(+p.horasPeca||0)*cm;
 }
 const custoParada=p=>(+p.horas||0)*custoMaquina(p.maquina);
+function intervalo(desloc){
+  desloc=desloc||0;
+  const hoje=new Date();hoje.setHours(12,0,0,0);
+  if(periodo==='tudo')return null;
+  if(periodo==='semana'){
+    const dia=(hoje.getDay()+6)%7;
+    const seg=new Date(hoje);seg.setDate(hoje.getDate()-dia+desloc*7);
+    const dom=new Date(seg);dom.setDate(seg.getDate()+6);
+    return[iso(seg),iso(dom)];
+  }
+  if(periodo==='mes'){
+    const ini=new Date(hoje.getFullYear(),hoje.getMonth()+desloc,1,12);
+    const fim=new Date(hoje.getFullYear(),hoje.getMonth()+desloc+1,0,12);
+    return[iso(ini),iso(fim)];
+  }
+  const ano=hoje.getFullYear()+desloc;
+  return[ano+'-01-01',ano+'-12-31'];
+}
+function filtrar(lista,desloc){
+  const iv=intervalo(desloc);
+  if(!iv)return lista;
+  return lista.filter(x=>x.data>=iv[0]&&x.data<=iv[1]);
+}
+function totalEntre(ini,fim){
+  const dentro=x=>x.data>=ini&&x.data<=fim;
+  return S.perdas.filter(dentro).reduce((a,p)=>a+valorPerda(p),0)
+    +S.retrabalhos.filter(dentro).reduce((a,p)=>a+custoRetrabalho(p),0)
+    +S.paradas.filter(dentro).reduce((a,p)=>a+custoParada(p),0);
+}
+function totalPeriodo(desloc){
+  const iv=intervalo(desloc);
+  if(!iv)return totalEntre('0000-01-01','9999-12-31');
+  return totalEntre(iv[0],iv[1]);
+}
+function botoesPeriodo(){
+  const nomes={semana:'Semana',mes:'Mês',ano:'Ano',tudo:'Tudo'};
+  return '<div class="row">'+Object.keys(nomes).map(p=>
+    `<button class="${periodo===p?'sel':'sec'}" onclick="periodo='${p}';render()">${nomes[p]}</button>`).join('')+'</div>';
+}
+function textoComparativo(){
+  if(periodo==='tudo')return '';
+  const atual=totalPeriodo(0),ant=totalPeriodo(-1);
+  const nome={semana:'semana passada',mes:'mês passado',ano:'ano passado'}[periodo];
+  if(!ant)return `<p>Comparativo com ${nome}: sem lançamentos no período anterior.</p>`;
+  const pct=((atual/ant)-1)*100;
+  return `<p>Comparativo com ${nome} (${fmt(ant)}): <b>${pct>=0?'+':''}${pct.toFixed(1)}%</b></p>`;
+}
+function graficoBarras(titulo,itens,azul){
+  const lista=itens.filter(i=>i[1]>0).sort((a,b)=>b[1]-a[1]);
+  if(!lista.length)
+    return `<div class="card"><h3>${titulo}</h3><p>Sem lançamentos no período.</p></div>`;
+  const max=Math.max(...lista.map(i=>i[1]));
+  return `<div class="card"><h3>${titulo}</h3>`+lista.map(i=>
+    `<p>${esc(i[0])}: <b>${fmt(i[1])}</b></p>
+     <div class="${azul?'barraAzul':'barra'}" style="width:${Math.max(2,i[1]/max*100)}%"></div>`).join('')+'</div>';
+}
+function graficoEvolucao(){
+  const hoje=new Date();hoje.setHours(12,0,0,0);
+  let itens=[],titulo='';
+  if(periodo==='mes'||periodo==='ano'){
+    titulo='Evolução, últimos 6 meses';
+    const meses=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+    for(let d=-5;d<=0;d++){
+      const ini=new Date(hoje.getFullYear(),hoje.getMonth()+d,1,12);
+      const fim=new Date(hoje.getFullYear(),hoje.getMonth()+d+1,0,12);
+      itens.push([meses[ini.getMonth()]+'/'+String(ini.getFullYear()).slice(2),
+        totalEntre(iso(ini),iso(fim))]);
+    }
+  }else{
+    titulo='Evolução, últimas 8 semanas';
+    const dia=(hoje.getDay()+6)%7;
+    for(let d=-7;d<=0;d++){
+      const seg=new Date(hoje);seg.setDate(hoje.getDate()-dia+d*7);
+      const dom=new Date(seg);dom.setDate(seg.getDate()+6);
+      itens.push(['Semana de '+String(seg.getDate()).padStart(2,'0')+'/'+
+        String(seg.getMonth()+1).padStart(2,'0'),totalEntre(iso(seg),iso(dom))]);
+    }
+  }
+  const max=Math.max(...itens.map(i=>i[1]),1);
+  return `<div class="card"><h3>${titulo}</h3>`+itens.map(i=>
+    `<p>${esc(i[0])}: <b>${fmt(i[1])}</b></p>
+     <div class="barraAzul" style="width:${Math.max(2,i[1]/max*100)}%"></div>`).join('')+'</div>';
+}
+function graficos(){
+  const perdas=filtrar(S.perdas);
+  const porEtapa=etapasDe('perda').map(et=>
+    [et,perdas.filter(p=>p.etapa===et).reduce((a,p)=>a+valorPerda(p),0)]);
+  const motivos={};
+  perdas.forEach(p=>motivos[p.motivo]=(motivos[p.motivo]||0)+valorPerda(p));
+  return graficoBarras('Valor perdido por etapa',porEtapa)
+    +graficoBarras('Motivos que mais pesam',Object.entries(motivos))
+    +graficoEvolucao();
+}
 async function salvar(){
   const{data,error}=await sb.rpc('salvar_estado',
     {p_empresa:empresa.id,p_dados:S,p_versao:versao});
@@ -238,6 +340,11 @@ async function abrirEmpresa(e,p){
   if(!S.producao)S.producao=[];
   if(!S.perdas)S.perdas=[];
   if(!S.paradas)S.paradas=[];
+  if(modulo==='perdas'){
+    if(!S.etapasProducao)S.etapasProducao=['Fusão','Rebarbação','Usinagem','Acabamento','Pintura'];
+    if(!S.etapasRetrabalho)S.etapasRetrabalho=['Usinagem','Acabamento','Pintura','Repintura','Garantia'];
+    if(S.empresaPerdas.precoRepintura===undefined)S.empresaPerdas.precoRepintura=15;
+  }
   if(modulo==='tornearia')await sincronizarOrcamentos();
   tela=(perfil==='Operação'?'fila':'inicio');render();
 }
@@ -441,24 +548,27 @@ function planos(){
     <div class="codigo">${esc(empresa.codigo_convite)}</div></div>`;
 }
 function dashPerdas(){
-  const qtd=S.perdas.reduce((a,p)=>a+p.qtd,0);
-  const valor=S.perdas.reduce((a,p)=>a+valorPerda(p),0);
-  const valorRetrab=S.retrabalhos.reduce((a,p)=>a+custoRetrabalho(p),0);
-  const horasParada=S.paradas.reduce((a,p)=>a+(+p.horas||0),0);
-  const valorParada=S.paradas.reduce((a,p)=>a+custoParada(p),0);
+  const perdas=filtrar(S.perdas),retrabs=filtrar(S.retrabalhos),
+        paradas=filtrar(S.paradas),producao=filtrar(S.producao);
+  const qtd=perdas.reduce((a,p)=>a+p.qtd,0);
+  const valor=perdas.reduce((a,p)=>a+valorPerda(p),0);
+  const valorRetrab=retrabs.reduce((a,p)=>a+custoRetrabalho(p),0);
+  const horasParada=paradas.reduce((a,p)=>a+(+p.horas||0),0);
+  const valorParada=paradas.reduce((a,p)=>a+custoParada(p),0);
   const total=valor+valorRetrab+valorParada;
-  const etapas=etapasPorTipo.perda.map(et=>{
-    const prod=S.producao.filter(p=>p.etapa===et).reduce((a,p)=>a+p.qtd,0);
-    const perd=S.perdas.filter(p=>p.etapa===et).reduce((a,p)=>a+p.qtd,0);
+  const etapas=etapasDe('perda').map(et=>{
+    const prod=producao.filter(p=>p.etapa===et).reduce((a,p)=>a+p.qtd,0);
+    const perd=perdas.filter(p=>p.etapa===et).reduce((a,p)=>a+p.qtd,0);
     return{et,prod,perd,pct:(prod+perd)?perd/(prod+perd)*100:0};
   });
   const rank={};
-  S.perdas.forEach(p=>rank[p.motivo]=(rank[p.motivo]||0)+p.qtd);
-  app.innerHTML=`<h2>Semana atual</h2>
+  perdas.forEach(p=>rank[p.motivo]=(rank[p.motivo]||0)+p.qtd);
+  app.innerHTML=`<h2>Perdas</h2>${botoesPeriodo()}
     <div class="card" style="background:#c0392b;color:#fff">
       <div class="label" style="color:#fff">TOTAL GERAL DE PERDAS</div>
       <div class="big">${fmt(total)}</div>
-      <p>Perdas ${fmt(valor)} + Retrabalho ${fmt(valorRetrab)} + Máquina parada ${fmt(valorParada)}</p></div>
+      <p>Perdas ${fmt(valor)} + Retrabalho ${fmt(valorRetrab)} + Máquina parada ${fmt(valorParada)}</p>
+      ${textoComparativo()}</div>
     <div class="grid">
     <div class="card"><div class="label">Peças perdidas</div><div class="big">${qtd}</div></div>
     <div class="card"><div class="label">Valor das perdas</div><div class="big">${fmt(valor)}</div></div>
@@ -466,26 +576,28 @@ function dashPerdas(){
     <div class="card"><div class="label">Máquina parada</div><div class="big">${horasParada.toFixed(1)}h</div></div></div>
     <div class="card"><h3>Refugo por etapa, todos os modelos</h3>
     <table><tr><th>Etapa</th><th>Boas</th><th>Perdidas</th><th>%</th></tr>
-    ${etapas.map(e=>`<tr><td>${e.et}</td><td>${e.prod}</td><td>${e.perd}</td><td><b>${e.pct.toFixed(1)}%</b></td></tr>`).join('')}
+    ${etapas.map(e=>`<tr><td>${esc(e.et)}</td><td>${e.prod}</td><td>${e.perd}</td><td><b>${e.pct.toFixed(1)}%</b></td></tr>`).join('')}
     </table></div>
     <div class="card"><h3>Ranking de motivos</h3>
     ${Object.entries(rank).sort((a,b)=>b[1]-a[1])
-      .map(([m,q])=>`<p><b>${esc(m)}</b>: ${q} peças</p>`).join('')}</div>`;
+      .map(([m,q])=>`<p><b>${esc(m)}</b>: ${q} peças</p>`).join('')||'<p>Sem perdas no período.</p>'}</div>
+    ${graficos()}`;
 }
 let form={tipo:'perda',etapa:'Fusão',motivo:'Gás'};
 function trocarTipoLanc(t){
-  form.tipo=t;form.etapa=etapasPorTipo[t][0];
+  form.tipo=t;form.etapa=etapasDe(t)[0];
   form.motivo=motivosDe(form.etapa)[0];render();
 }
-function trocarEtapa(e){
-  form.etapa=e;form.motivo=motivosDe(e)[0];render();
+function trocarEtapa(i){
+  form.etapa=etapasDe(form.tipo)[i];
+  form.motivo=motivosDe(form.etapa)[0];render();
 }
 function selecionarMotivo(i){
   form.motivo=motivosDe(form.etapa)[i];render();
 }
 function lancar(){
-  if(!etapasPorTipo[form.tipo].includes(form.etapa))
-    form.etapa=etapasPorTipo[form.tipo][0];
+  if(!etapasDe(form.tipo).includes(form.etapa))
+    form.etapa=etapasDe(form.tipo)[0];
   if(form.tipo==='perda'&&!motivosDe(form.etapa).includes(form.motivo))
     form.motivo=motivosDe(form.etapa)[0];
   app.innerHTML=`<h2>Lançar</h2><div class="card">
@@ -537,9 +649,9 @@ async function excluirParada(id){
 }
 function botoesEtapa(){
   return `<label>Etapa</label><div class="row">
-    ${etapasPorTipo[form.tipo].map(e=>
+    ${etapasDe(form.tipo).map((e,i)=>
       `<button class="${form.etapa===e?'sel':'sec'}"
-         onclick="trocarEtapa('${e}')">${e}</button>`).join('')}
+         onclick="trocarEtapa(${i})">${esc(e)}</button>`).join('')}
     </div>`;
 }
 function formulario(){
@@ -560,10 +672,14 @@ function formulario(){
     if(form.etapa==='Garantia'){
       horas=`<label>Horas de máquina por peça</label>
         <input type="number" step="0.1" min="0" id="hMaq" value="0" oninput="previa()">
-        <label>Horas do operador (conserto) por peça</label>
+        <label>Horas do operador (acabamento) por peça</label>
         <input type="number" step="0.1" min="0" id="hOp" value="0" oninput="previa()">
         <label>Horas de pintura por peça</label>
         <input type="number" step="0.1" min="0" id="hPint" value="0" oninput="previa()">`;
+    }else if(form.etapa==='Repintura'){
+      horas=`<label>Horas do operador por peça</label>
+        <input type="number" step="0.1" min="0" id="hOp" value="0" oninput="previa()">
+        <p class="label">Mais o valor fixo da pintura: ${fmt(S.empresaPerdas.precoRepintura||0)} por peça (edita nas Bases).</p>`;
     }else if(form.etapa==='Pintura'){
       horas=`<label>Horas de pintura por peça</label>
         <input type="number" step="0.1" min="0" id="hPint" value="0" oninput="previa()">`;
@@ -611,17 +727,17 @@ function previa(){
   const q=+$('qtd').value||0,m=+$('modelo').value;
   if(form.tipo==='perda'){
     const unit=custoEtapa(S.pecas[m],form.etapa);
-    const ordem=etapasPorTipo.producao;
-    const fim=ordem.indexOf(form.etapa);
+    const ordem=etapasDe('producao');
+    const fim=form.etapa==='Garantia'?ordem.length-1:ordem.indexOf(form.etapa);
     const partes=ordem.slice(0,fim+1)
-      .map(et=>et+' '+fmt(+S.pecas[m].etapas[et]||0)).join(' + ');
+      .map(et=>esc(et)+' '+fmt(+S.pecas[m].etapas[et]||0)).join(' + ');
     el.innerHTML=`<b>Prévia:</b> ${q} peças, ${esc(form.motivo)}, ${esc(form.etapa)}<br>
       ${partes}<br>
       Acumulado por peça: ${fmt(unit)}<br><span class="big">Total: ${fmt(q*unit)}</span>`;
   }else if(form.tipo==='producao'){
-    const acum=S.producao.filter(p=>p.etapa===form.etapa)
+    const acum=filtrar(S.producao).filter(p=>p.etapa===form.etapa)
       .reduce((a,p)=>a+p.qtd,0)+q;
-    el.innerHTML=`<b>Prévia:</b> ${esc(form.etapa)} passará a ${acum} peças boas na semana, todos os modelos.`;
+    el.innerHTML=`<b>Prévia:</b> ${esc(form.etapa)} passará a ${acum} peças boas no período, todos os modelos.`;
   }else{
     const p={qtd:q,etapa:form.etapa,maquina:$('maquina').value,
       horasPeca:$('horas')?+$('horas').value||0:0,
@@ -629,7 +745,7 @@ function previa(){
       hOp:$('hOp')?+$('hOp').value||0:0,
       hPint:$('hPint')?+$('hPint').value||0:0};
     const totalHoras=q*(p.horasPeca+p.hMaq+p.hOp+p.hPint);
-    el.innerHTML=`<b>Prévia:</b> ${totalHoras.toFixed(1)}h<br>
+    el.innerHTML=`<b>Prévia:</b> ${esc(form.etapa)}, ${totalHoras.toFixed(1)}h<br>
       <span class="big">Custo: ${fmt(custoRetrabalho(p))}</span>`;
   }
 }
@@ -671,13 +787,22 @@ async function editarPerda(id){
 function bases(){
   app.innerHTML=`<h2>Bases</h2>
     <button class="green" onclick="salvarBases()">Salvar Bases</button>
+    <div class="card"><h3>Etapas</h3>
+    <p class="label">Separadas por vírgula, na ordem do processo.
+    A Perda copia a Produção, tira a Pintura e põe Garantia no final.
+    Pra renomear, troca o nome mantendo a posição. Etapa nova entra com custo zero nas fichas.</p>
+    <label>Etapas da Produção</label>
+    <input type="text" id="etapasProducao" value="${esc(etapasDe('producao').join(', '))}">
+    <label>Etapas do Retrabalho</label>
+    <input type="text" id="etapasRetrabalho" value="${esc(etapasDe('retrabalho').join(', '))}">
+    <p class="label">Perda vai ficar: <b>${esc(etapasDe('perda').join(', '))}</b></p></div>
     <div class="card"><h3>Custo hora máquina</h3>
     ${S.maquinas.map((m,i)=>`<label>${esc(m.nome)} (R$/h)</label>
       <input type="number" step="0.01" min="0" id="maq-${i}" value="${m.custoHora}">
       <button class="red" onclick="excluirMaquina(${i})">Apagar máquina ${esc(m.nome)}</button>`).join('')}
     <p class="label">Operador fora dessa conta, para não duplicar.</p>
     <button class="sec" onclick="novaMaquina()">+ Nova máquina</button></div>
-    <div class="card"><h3>Operador</h3>
+    <div class="card"><h3>Operador e Repintura</h3>
     <label>Salário (R$)</label>
     <input type="number" step="0.01" min="0" id="salarioOp"
       value="${S.empresaPerdas.salarioOperador||2700}">
@@ -687,22 +812,25 @@ function bases(){
     <label>Horas trabalhadas no mês</label>
     <input type="number" step="1" min="1" id="horasMes"
       value="${S.empresaPerdas.horasMes||220}">
-    <p>Custo atual: <b>${fmt(custoOperador())}/h</b></p></div>
+    <p>Custo atual: <b>${fmt(custoOperador())}/h</b></p>
+    <label>Valor fixo da pintura na Repintura (R$ por peça)</label>
+    <input type="number" step="0.01" min="0" id="precoRepintura"
+      value="${S.empresaPerdas.precoRepintura||0}"></div>
     ${S.pecas.map((p,i)=>`<div class="card"><h3>Ficha</h3>
       <label>Nome do modelo</label>
       <input type="text" id="nomeModelo-${i}" value="${esc(p.modelo)}">
       <p class="label">Custo de cada etapa separado. O aplicativo soma até a etapa da perda.</p>
-      ${etapasPorTipo.producao.map(et=>`<label>${et}, custo da etapa (R$)</label>
-        <input type="number" step="0.01" min="0" id="ficha-${i}-${et}"
+      ${etapasDe('producao').map((et,j)=>`<label>${esc(et)}, custo da etapa (R$)</label>
+        <input type="number" step="0.01" min="0" id="ficha-${i}-${j}"
           value="${+p.etapas[et]||0}">`).join('')}
-      <p>Acumulado até Pintura: <b>${fmt(custoEtapa(p,'Pintura'))}</b></p>
+      <p>Ficha completa: <b>${fmt(custoEtapa(p,'Garantia'))}</b></p>
       <button class="sec" onclick="window.print()">Imprimir / PDF</button>
       <button class="red" onclick="excluirModelo(${i})">Apagar esta ficha</button></div>`).join('')}
     <button class="sec" onclick="novoModelo()">+ Novo modelo</button>
-    <div class="card"><h3>Motivos</h3>
+    <div class="card"><h3>Motivos da perda</h3>
     <p class="label">Escreve os motivos de cada etapa separados por vírgula.</p>
-    ${etapasPorTipo.perda.map(et=>`<label>${et}</label>
-      <input type="text" id="motivos-${et}"
+    ${etapasDe('perda').map((et,j)=>`<label>${esc(et)}</label>
+      <input type="text" id="motivos-${j}"
         value="${esc(motivosDe(et).join(', '))}">`).join('')}
     </div>
     <button class="green" onclick="salvarBases()">Salvar Bases</button>
@@ -711,23 +839,60 @@ function bases(){
     Fichas, máquinas e bases ficam.</p>
     <button class="red" onclick="zerarLancamentos()">Zerar lançamentos</button></div>`;
 }
+function listaDoCampo(id){
+  return $(id).value.split(',').map(x=>x.trim()).filter(x=>x);
+}
+function migrarRenomeio(antigas,novas,listas){
+  if(antigas.length!==novas.length)return;
+  const mapa={};
+  antigas.forEach((et,i)=>{if(et!==novas[i])mapa[et]=novas[i];});
+  if(!Object.keys(mapa).length)return;
+  listas.forEach(lista=>lista.forEach(x=>{
+    if(mapa[x.etapa])x.etapa=mapa[x.etapa];
+  }));
+  S.pecas.forEach(p=>{
+    Object.keys(mapa).forEach(et=>{
+      if(p.etapas[et]!==undefined){p.etapas[mapa[et]]=p.etapas[et];delete p.etapas[et];}
+    });
+  });
+  if(S.motivosPorEtapa)Object.keys(mapa).forEach(et=>{
+    if(S.motivosPorEtapa[et]){
+      S.motivosPorEtapa[mapa[et]]=S.motivosPorEtapa[et];
+      delete S.motivosPorEtapa[et];
+    }
+  });
+}
 async function salvarBases(){
+  const prodAntigas=etapasDe('producao'),retAntigas=etapasDe('retrabalho');
+  const prodNovas=listaDoCampo('etapasProducao');
+  const retNovas=listaDoCampo('etapasRetrabalho');
+  if(!prodNovas.length||!retNovas.length)
+    return alert('As etapas não podem ficar vazias.');
   S.maquinas.forEach((m,i)=>{m.custoHora=+$('maq-'+i).value||0;});
   S.empresaPerdas.salarioOperador=+$('salarioOp').value||0;
   S.empresaPerdas.encargos=+$('encargosOp').value||0;
   S.empresaPerdas.horasMes=+$('horasMes').value||220;
+  S.empresaPerdas.precoRepintura=+$('precoRepintura').value||0;
   S.pecas.forEach((p,i)=>{
     p.modelo=$('nomeModelo-'+i).value.trim()||p.modelo;
     const novas={};
-    etapasPorTipo.producao.forEach(et=>{
-      novas[et]=+$('ficha-'+i+'-'+et).value||0;
-    });
+    prodAntigas.forEach((et,j)=>{novas[et]=+$('ficha-'+i+'-'+j).value||0;});
     p.etapas=novas;
   });
-  S.motivosPorEtapa={};
-  etapasPorTipo.perda.forEach(et=>{
-    S.motivosPorEtapa[et]=$('motivos-'+et).value
+  const motivosNovos={};
+  etapasDe('perda').forEach((et,j)=>{
+    motivosNovos[et]=$('motivos-'+j).value
       .split(',').map(x=>x.trim()).filter(x=>x);
+  });
+  S.motivosPorEtapa=motivosNovos;
+  migrarRenomeio(prodAntigas,prodNovas,[S.perdas,S.producao]);
+  migrarRenomeio(retAntigas,retNovas,[S.retrabalhos]);
+  S.etapasProducao=prodNovas;
+  S.etapasRetrabalho=retNovas;
+  S.pecas.forEach(p=>{
+    const novas={};
+    prodNovas.forEach(et=>{novas[et]=+p.etapas[et]||0;});
+    p.etapas=novas;
   });
   if(await salvar()){alert('Bases salvas.');render();}
 }
@@ -735,7 +900,7 @@ async function novoModelo(){
   const nome=prompt('Nome do novo modelo:');
   if(!nome)return;
   const etapas={};
-  etapasPorTipo.producao.forEach(et=>etapas[et]=0);
+  etapasDe('producao').forEach(et=>etapas[et]=0);
   S.pecas.push({modelo:nome.trim(),etapas:etapas});
   if(await salvar())render();
 }
@@ -772,16 +937,19 @@ async function zerarLancamentos(){
   if(await salvar()){alert('Lançamentos zerados.');render();}
 }
 function relatorios(){
-  const qtd=S.perdas.reduce((a,p)=>a+p.qtd,0);
-  const valor=S.perdas.reduce((a,p)=>a+valorPerda(p),0);
-  const valorRetrab=S.retrabalhos.reduce((a,p)=>a+custoRetrabalho(p),0);
-  const horasParada=S.paradas.reduce((a,p)=>a+(+p.horas||0),0);
-  const valorParada=S.paradas.reduce((a,p)=>a+custoParada(p),0);
+  const perdas=filtrar(S.perdas),retrabs=filtrar(S.retrabalhos),paradas=filtrar(S.paradas);
+  const qtd=perdas.reduce((a,p)=>a+p.qtd,0);
+  const valor=perdas.reduce((a,p)=>a+valorPerda(p),0);
+  const valorRetrab=retrabs.reduce((a,p)=>a+custoRetrabalho(p),0);
+  const horasParada=paradas.reduce((a,p)=>a+(+p.horas||0),0);
+  const valorParada=paradas.reduce((a,p)=>a+custoParada(p),0);
   const total=valor+valorRetrab+valorParada;
-  const texto=`Relatório semanal, ${empresa.nome}: TOTAL DE PERDAS ${fmt(total)} (perdas ${qtd} peças ${fmt(valor)}, retrabalho ${fmt(valorRetrab)}, máquina parada ${horasParada.toFixed(1)}h ${fmt(valorParada)}).`;
+  const nomePeriodo={semana:'da semana',mes:'do mês',ano:'do ano',tudo:'geral'}[periodo];
+  const texto=`Relatório ${nomePeriodo}, ${empresa.nome}: TOTAL DE PERDAS ${fmt(total)} (perdas ${qtd} peças ${fmt(valor)}, retrabalho ${fmt(valorRetrab)}, máquina parada ${horasParada.toFixed(1)}h ${fmt(valorParada)}).`;
   const telAtual=(S.empresaPerdas.telDiretor||'').replace(/^55/,'');
-  app.innerHTML=`<h2>Relatórios</h2><div class="card"><h3>Semanal</h3>
-    <p>${esc(texto)}</p>
+  app.innerHTML=`<h2>Relatórios</h2>${botoesPeriodo()}
+    <div class="card"><h3>Resumo</h3>
+    <p>${esc(texto)}</p>${textoComparativo()}
     <label>Celular do diretor (com DDD)</label>
     <input type="tel" inputmode="tel" id="telDiretor" value="${esc(telAtual)}"
       placeholder="Ex: 11999990009">
@@ -790,7 +958,8 @@ function relatorios(){
     <a class="btn green" target="_blank"
        href="https://wa.me/${esc(S.empresaPerdas.telDiretor)}?text=${encodeURIComponent(texto)}">
        Enviar à diretoria no WhatsApp</a>
-    <button onclick="exportar()">Exportar planilha para a diretoria</button></div>`;
+    <button onclick="exportar()">Exportar planilha do período</button></div>
+    ${graficos()}`;
 }
 async function salvarTelDiretor(){
   let tel=$('telDiretor').value.replace(/\D/g,'');
@@ -800,14 +969,16 @@ async function salvarTelDiretor(){
   if(await salvar()){alert('Número salvo.');render();}
 }
 function exportar(){
-  const linhas=[['data','modelo','etapa','motivo','quantidade','custo_acumulado','valor_total']];
-  S.perdas.forEach(p=>linhas.push([p.data,S.pecas[p.modelo].modelo,p.etapa,p.motivo,p.qtd,
-    custoEtapa(S.pecas[p.modelo],p.etapa).toFixed(2).replace('.',','),
-    valorPerda(p).toFixed(2).replace('.',',')]));
+  const num=v=>v.toFixed(2).replace('.',',');
+  const linhas=[['tipo','data','modelo_ou_maquina','etapa','motivo','quantidade_ou_horas','valor_total']];
+  filtrar(S.perdas).forEach(p=>linhas.push(['Perda',p.data,S.pecas[p.modelo].modelo,p.etapa,p.motivo,p.qtd,num(valorPerda(p))]));
+  filtrar(S.producao).forEach(p=>linhas.push(['Produção',p.data,S.pecas[p.modelo].modelo,p.etapa,'',p.qtd,'']));
+  filtrar(S.retrabalhos).forEach(p=>linhas.push(['Retrabalho',p.data,S.pecas[p.modelo].modelo,p.etapa,p.maquina,p.qtd,num(custoRetrabalho(p))]));
+  filtrar(S.paradas).forEach(p=>linhas.push(['Máquina parada',p.data,p.maquina,'',p.motivo||'',num(+p.horas||0),num(custoParada(p))]));
   const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob(
     ['\ufeff'+linhas.map(l=>l.join(';')).join('\n')],{type:'text/csv'}));
-  a.download='perdas.csv';a.click();
+  a.download='perdas-'+periodo+'.csv';a.click();
 }
 (async()=>{
   const token=new URLSearchParams(location.search).get('orc');
