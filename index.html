@@ -30,6 +30,13 @@ table{width:100%;border-collapse:collapse}td,th{padding:9px;border-bottom:1px so
 .foto{width:100%;max-height:220px;object-fit:cover;border-radius:12px}
 .barra{background:#c0392b;height:20px;border-radius:6px;min-width:2px}
 .barraAzul{background:#0b5cad;height:20px;border-radius:6px;min-width:2px}
+@media print{
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body{background:#fff;padding:0}
+  header,nav,button,.btn,input,select,textarea{display:none!important}
+  main{max-width:none;padding:0}
+  .card{box-shadow:none;border:1px solid #ccc;break-inside:avoid}
+}
 </style>
 </head>
 <body>
@@ -45,6 +52,7 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const fmt=v=>(+v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const iso=d=>d.toISOString().slice(0,10);
 const addDias=n=>{const d=new Date();d.setDate(d.getDate()+n);return iso(d);};
+const fmtData=d=>d?d.split('-').reverse().join('/'):'';
 const app=$('app'),menu=$('menu');
 let usuario=null,empresa=null,perfil=null,modulo=null,tela='inicio';
 let S=null,versao=1,listaEmpresas=[],periodo='semana';
@@ -249,7 +257,7 @@ async function paginaPublica(token){
     ${o.foto?`<img class="foto" src="${o.foto}">`:''}
     <p><b>${esc(o.cliente_nome)}</b></p><p>${esc(o.descricao)}</p>
     <p class="big">${fmt(o.preco)}</p>
-    <p>Prazo: ${o.prazo?o.prazo.split('-').reverse().join('/'):'a combinar'}</p>
+    <p>Prazo: ${o.prazo?fmtData(o.prazo):'a combinar'}</p>
     ${o.status==='aguardando'
       ?`<button class="green" onclick="responder('${token}',true)">Aprovar</button>
         <button class="red" onclick="responder('${token}',false)">Recusar</button>`
@@ -413,7 +421,7 @@ function fila(){
         ${s.foto?`<img class="foto" src="${s.foto}">`:''}
         <h3>${esc(s.desc)}</h3>
         <p><b>${esc(c.nome)}</b> • ${fmt(s.preco)}<br>
-        Prazo: ${s.prazo.split('-').reverse().join('/')}
+        Prazo: ${fmtData(s.prazo)}
         ${cls==='vencido'?'⚠️ vencido':cls==='hoje'?'⏰ vence hoje':''}<br>
         <span class="badge">${esc(s.status)}</span>
         <span class="badge">${esc(s.tipo)}</span>
@@ -608,22 +616,22 @@ function lancar(){
     <div class="card" id="formulario"></div><h3>Recentes</h3>
     ${[...S.paradas].reverse().map(p=>`<div class="card">
       <b>Máquina parada:</b> ${esc(p.maquina)}, ${(+p.horas||0).toFixed(1)}h<br>
-      ${esc(p.motivo||'')}, ${p.data.split('-').reverse().join('/')} • ${fmt(custoParada(p))}
+      ${esc(p.motivo||'')}, ${fmtData(p.data)} • ${fmt(custoParada(p))}
       <div class="row"><button class="red" onclick="excluirParada(${p.id})">Excluir</button></div></div>`).join('')}
     ${[...S.producao].reverse().map(p=>`<div class="card">
       <b>Produção:</b> ${p.qtd} peças, ${esc(S.pecas[p.modelo]?S.pecas[p.modelo].modelo:'')}<br>
-      ${esc(p.etapa)}, ${p.data.split('-').reverse().join('/')}
+      ${esc(p.etapa)}, ${fmtData(p.data)}
       <div class="row"><button class="red" onclick="excluirProducao(${p.id})">Excluir</button></div></div>`).join('')}
     ${[...S.perdas].reverse().map(p=>`<div class="card">
       <b>Perda:</b> ${p.qtd} peças, ${esc(S.pecas[p.modelo]?S.pecas[p.modelo].modelo:'')}<br>
-      ${esc(p.etapa)}, ${esc(p.motivo)}, ${p.data.split('-').reverse().join('/')} • ${fmt(valorPerda(p))}
+      ${esc(p.etapa)}, ${esc(p.motivo)}, ${fmtData(p.data)} • ${fmt(valorPerda(p))}
       <div class="row">
         <button class="sec" onclick="editarPerda(${p.id})">Editar</button>
         <button class="red" onclick="excluirPerda(${p.id})">Excluir</button>
       </div></div>`).join('')}
     ${[...S.retrabalhos].reverse().map(p=>`<div class="card">
       <b>Retrabalho:</b> ${p.qtd} peças, ${esc(S.pecas[p.modelo]?S.pecas[p.modelo].modelo:'')}<br>
-      ${esc(p.etapa||'')}, ${esc(p.maquina)}, ${p.data.split('-').reverse().join('/')} • ${fmt(custoRetrabalho(p))}
+      ${esc(p.etapa||'')}, ${esc(p.maquina)}, ${fmtData(p.data)} • ${fmt(custoRetrabalho(p))}
       <div class="row"><button class="red" onclick="excluirRetrabalho(${p.id})">Excluir</button></div></div>`).join('')}`;
   formulario();
 }
@@ -971,10 +979,10 @@ async function salvarTelDiretor(){
 function exportar(){
   const num=v=>v.toFixed(2).replace('.',',');
   const linhas=[['tipo','data','modelo_ou_maquina','etapa','motivo','quantidade_ou_horas','valor_total']];
-  filtrar(S.perdas).forEach(p=>linhas.push(['Perda',p.data,S.pecas[p.modelo].modelo,p.etapa,p.motivo,p.qtd,num(valorPerda(p))]));
-  filtrar(S.producao).forEach(p=>linhas.push(['Produção',p.data,S.pecas[p.modelo].modelo,p.etapa,'',p.qtd,'']));
-  filtrar(S.retrabalhos).forEach(p=>linhas.push(['Retrabalho',p.data,S.pecas[p.modelo].modelo,p.etapa,p.maquina,p.qtd,num(custoRetrabalho(p))]));
-  filtrar(S.paradas).forEach(p=>linhas.push(['Máquina parada',p.data,p.maquina,'',p.motivo||'',num(+p.horas||0),num(custoParada(p))]));
+  filtrar(S.perdas).forEach(p=>linhas.push(['Perda',fmtData(p.data),S.pecas[p.modelo].modelo,p.etapa,p.motivo,p.qtd,num(valorPerda(p))]));
+  filtrar(S.producao).forEach(p=>linhas.push(['Produção',fmtData(p.data),S.pecas[p.modelo].modelo,p.etapa,'',p.qtd,'']));
+  filtrar(S.retrabalhos).forEach(p=>linhas.push(['Retrabalho',fmtData(p.data),S.pecas[p.modelo].modelo,p.etapa,p.maquina,p.qtd,num(custoRetrabalho(p))]));
+  filtrar(S.paradas).forEach(p=>linhas.push(['Máquina parada',fmtData(p.data),p.maquina,'',p.motivo||'',num(+p.horas||0),num(custoParada(p))]));
   const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob(
     ['\ufeff'+linhas.map(l=>l.join(';')).join('\n')],{type:'text/csv'}));
