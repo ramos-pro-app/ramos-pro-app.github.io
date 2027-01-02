@@ -57,11 +57,11 @@ function mkProducao(id,dias,modelo,etapa,qtd){
 }
 function estadoInicial(tipo){
   if(tipo==='consultoria') return {
-    empresaPerdas:{nome:'Empresa Exemplo',regime:'Lucro Presumido',encargos:62.2,salarioOperador:2700,telDiretor:'5511999990009'},
-    maquinas:[{nome:'Romi',custoHora:85,exemplo:true},{nome:'Forno',custoHora:120,exemplo:true}],
+    empresaPerdas:{nome:'Empresa Exemplo',regime:'Lucro Presumido',encargos:62.2,salarioOperador:2700,horasMes:220,telDiretor:'5511999990009'},
+    maquinas:[{nome:'Romi',custoHora:85},{nome:'Forno',custoHora:120}],
     pecas:[
-      {modelo:'3014 (exemplo)',etapas:{'Fusão':42.50,'Rebarbação':51.80,'Usinagem':96.40,'Acabamento':110.00,'Pintura':125.00}},
-      {modelo:'4020 (exemplo)',etapas:{'Fusão':28.10,'Rebarbação':34.60,'Usinagem':61.25,'Acabamento':72.00,'Pintura':84.00}}
+      {modelo:'3014 (exemplo)',etapas:{'Fusão':42.50,'Rebarbação':9.30,'Usinagem':44.60,'Acabamento':13.60,'Pintura':15.00}},
+      {modelo:'4020 (exemplo)',etapas:{'Fusão':28.10,'Rebarbação':6.50,'Usinagem':26.65,'Acabamento':10.75,'Pintura':12.00}}
     ],
     perdas:[mkPerda(1,-1,0,'Fusão','Gás',6)],
     producao:[mkProducao(1,-1,0,'Fusão',180)],
@@ -102,15 +102,18 @@ function motivosDe(etapa){
 }
 function custoEtapa(peca,etapa){
   if(!peca) return 0;
-  if(peca.etapas[etapa] != null) return +peca.etapas[etapa] || 0;
-  if(peca.etapas['Usinagem'] != null) return +peca.etapas['Usinagem'] || 0;
-  const vals=Object.values(peca.etapas);
-  return vals.length ? +vals[vals.length-1] || 0 : 0;
+  const ordem=etapasPorTipo.producao;
+  let fim=ordem.indexOf(etapa);
+  if(fim<0) fim=ordem.length-1;
+  let soma=0;
+  for(let i=0;i<=fim;i++) soma += +peca.etapas[ordem[i]] || 0;
+  return soma;
 }
 const valorPerda = p => p.qtd * custoEtapa(S.pecas[p.modelo], p.etapa);
 const custoOperador = () =>
   (S.empresaPerdas.salarioOperador || 2700) *
-  (1 + (S.empresaPerdas.encargos || 0)/100) / 220;
+  (1 + (S.empresaPerdas.encargos || 0)/100) /
+  (S.empresaPerdas.horasMes || 220);
 function custoRetrabalho(p){
   const maq=S.maquinas.find(x=>x.nome===p.maquina);
   const cm=maq ? maq.custoHora : 0;
@@ -227,47 +230,8 @@ async function minhasEmpresas(){
         : ''}
       <button onclick="abrirDaLista(${i})">Abrir</button></div>`).join('')}
     <div class="card"><h3>Criar empresa nova</h3>
-      <label>Nome</label><input id="nomeEmpresa" placeholder="Nome da empresa">
-      <button onclick="criarEmpresa('consultoria','Consultor')">Criar no Ramos Pró Controle de Perdas</button>
-      <button onclick="criarEmpresa('tornearia','Dono')">Criar no Ramos Pró Tornearias</button></div>
-    <div class="card"><h3>Entrar numa tornearia</h3>
-      <p class="label">Funcionário: digite o código que o dono te passou. Você entra como Operação.</p>
-      <label>Código de convite</label><input id="codigo" style="text-transform:uppercase">
-      <button class="sec" onclick="entrarComCodigo()">Entrar com código</button></div>
-    <button class="red" onclick="sair()">Sair da conta</button>`;
-}
-function abrirDaLista(i){
-  const e = listaEmpresas[i];
-  abrirEmpresa(e, e.perfil);
-}
-async function criarEmpresa(tipo,p){
-  const nome = $('nomeEmpresa').value.trim();
-  if(!nome) return alert('Escreve o nome da empresa primeiro.');
-  const {error} = await sb.rpc('criar_empresa',
-    {p_nome:nome, p_tipo:tipo, p_perfil:p, p_dados:estadoInicial(tipo)});
-  if(error) return alert(error.message);
-  minhasEmpresas();
-}
-async function entrarComCodigo(){
-  const {error} = await sb.rpc('entrar_com_codigo',
-    {p_codigo:$('codigo').value.trim()});
-  if(error) return alert(error.message);
-  minhasEmpresas();
-}
-async function abrirEmpresa(e,p){
-  empresa=e; perfil=p;
-  modulo = (e.tipo==='consultoria' ? 'perdas' : 'tornearia');
-  const {data,error} = await sb.from('estado').select('*').eq('empresa_id',e.id).single();
-  if(error) return alert(error.message);
-  S=data.dados; versao=data.versao;
-  if(!S.retrabalhos) S.retrabalhos=[];
-  if(!S.producao) S.producao=[];
-  if(!S.perdas) S.perdas=[];
-  if(modulo==='tornearia') await sincronizarOrcamentos();
-  tela = (perfil==='Operação' ? 'fila' : 'inicio');
-  render();
-}
-async function sincronizarOrcamentos(){
+      <label>Nome</label
+      async function sincronizarOrcamentos(){
   const pendentes = S.servicos.filter(s=>s.token && s.status==='Aguardando aprovação');
   if(!pendentes.length) return;
   const {data} = await sb.from('orcamentos').select('token,status,respondido_em')
@@ -346,57 +310,8 @@ function fila(){
         ${s.status==='Fazendo'?`<button class="green" onclick="pronto(${s.id})">Marcar pronto</button>`:''}
         ${s.status==='Pronto'
           ? `<a class="btn green" target="_blank" href="https://wa.me/${esc(c.tel)}?text=${encodeURIComponent('Olá '+c.nome+', seu serviço está pronto para retirada. Valor: '+fmt(s.preco)+'.')}">Avisar no WhatsApp</a>
-             <button onclick="mudar(${s.id},'Entregue')">Entregue</button>` : ''}
-        </div>
-        ${!s.pago && ['Pronto','Entregue'].includes(s.status)
-          ? `<button class="orange" onclick="baixa(${s.id})">Dar baixa no pagamento</button>` : ''}
-        ${s.pago && perfil==='Dono'
-          ? `<button class="red" onclick="estornar(${s.id})">Estornar baixa</button>` : ''}
-      </div>`;
-    }).join('');
-}
-async function mudar(id,st){
-  S.servicos.find(s=>s.id===id).status=st;
-  if(await salvar()) render();
-}
-async function pronto(id){
-  const s=S.servicos.find(s=>s.id===id);
-  s.status='Pronto'; s.prontoEm=iso(new Date());
-  if(await salvar()) render();
-}
-async function baixa(id){
-  const forma=prompt('Forma: Pix, dinheiro ou cartão','Pix');
-  if(!forma) return;
-  const s=S.servicos.find(s=>s.id===id);
-  s.pago=true;
-  s.baixa={quem:perfil+' ('+usuario.email+')',
-           quando:new Date().toLocaleString('pt-BR'), forma};
-  S.recebidoHoje+=s.preco;
-  if(await salvar()) render();
-}
-async function estornar(id){
-  const s=S.servicos.find(s=>s.id===id);
-  s.pago=false; S.recebidoHoje-=s.preco; delete s.baixa;
-  if(await salvar()) render();
-}
-function novo(){
-  app.innerHTML = `<h2>Novo serviço</h2><div class="card">
-    <label>Cliente</label>
-    <select id="ncli" onchange="document.getElementById('ntipo').value=cli(this.value).tipo">
-      ${S.clientes.map(c=>`<option value="${c.id}">${esc(c.nome)}</option>`).join('')}
-    </select>
-    <label>Descrição</label><textarea id="ndesc"></textarea>
-    <label>Foto da peça</label>
-    <input type="file" id="nfoto" accept="image/*" capture="environment">
-    <label>Preço (R$)</label><input type="number" id="npreco" inputmode="decimal">
-    <label>Prazo</label><input type="date" id="nprazo" value="${addDias(1)}">
-    <label>Pagamento</label>
-    <select id="ntipo"><option>Diário</option><option>Quinzenal</option><option>Mensal</option></select>
-    <button onclick="salvarServico(false)">Salvar e entrar na fila</button>
-    <button class="green" onclick="salvarServico(true)">Enviar orçamento no WhatsApp</button></div>`;
-  $('ntipo').value = S.clientes[0].tipo;
-}
-async function salvarServico(orc){
+             <button onclick="mudar(${s.id},'Ent
+          async function salvarServico(orc){
   const foto = await lerFoto($('nfoto'));
   const s = {
     id:Date.now(), cliente:+$('ncli').value,
@@ -506,7 +421,7 @@ function trocarEtapa(e){
   form.motivo=motivosDe(e)[0];
   render();
 }
-function lancar(){
+  function lancar(){
   if(!etapasPorTipo[form.tipo].includes(form.etapa))
     form.etapa=etapasPorTipo[form.tipo][0];
   app.innerHTML = `<h2>Lançar</h2><div class="card">
@@ -573,59 +488,8 @@ function formulario(){
       horas = `<label>Horas de pintura por peça</label>
         <input type="number" step="0.1" min="0" id="hPint" value="0" oninput="previa()">`;
     } else {
-      horas = `<label>Horas por peça</label>
-        <input type="number" step="0.1" min="0" id="horas" value="2.5" oninput="previa()">`;
-    }
-    f.innerHTML = `<label>Data</label><input type="date" id="data" value="${iso(new Date())}">
-      <label>Modelo</label><select id="modelo" onchange="previa()">${modelos}</select>
-      ${botoesEtapa()}
-      <label>Quantidade</label><input type="number" id="qtd" value="1" oninput="previa()">
-      <label>Máquina</label>
-      <select id="maquina" onchange="previa()">${S.maquinas.map(m=>`<option>${esc(m.nome)}</option>`).join('')}</select>
-      ${horas}
-      <div class="card" id="previa"></div>
-      <button onclick="salvarLanc(false)">Salvar</button>
-      <button class="sec" onclick="salvarLanc(true)">Salvar e lançar outra</button>`;
-  } else {
-    f.innerHTML = `<label>Data de origem</label>
-      <input type="date" id="data" value="${iso(new Date())}">
-      <label>Modelo</label><select id="modelo" onchange="previa()">${modelos}</select>
-      ${botoesEtapa()}
-      ${form.tipo==='perda'
-        ? `<label>Motivo</label><div class="row">` + motivosDe(form.etapa).map(m=>
-            `<button class="${form.motivo===m?'sel':'sec'}"
-               onclick="form.motivo='${m}';render()">${esc(m)}</button>`).join('') + `</div>`
-        : ''}
-      <label>Quantidade</label><input type="number" id="qtd" value="1" oninput="previa()">
-      <div class="card" id="previa"></div>
-      <button onclick="salvarLanc(false)">Salvar</button>
-      <button class="sec" onclick="salvarLanc(true)">Salvar e lançar outra</button>`;
-  }
-  previa();
-}
-function previa(){
-  const el=$('previa'); if(!el) return;
-  const q=+$('qtd').value||0, m=+$('modelo').value;
-  if(form.tipo==='perda'){
-    const unit=custoEtapa(S.pecas[m], form.etapa);
-    el.innerHTML = `<b>Prévia:</b> ${q} peças, ${esc(form.motivo)}, ${esc(form.etapa)}<br>
-      Acumulado por peça: ${fmt(unit)}<br><span class="big">Total: ${fmt(q*unit)}</span>`;
-  } else if(form.tipo==='producao'){
-    const acum=S.producao.filter(p=>p.etapa===form.etapa)
-      .reduce((a,p)=>a+p.qtd,0)+q;
-    el.innerHTML = `<b>Prévia:</b> ${esc(form.etapa)} passará a ${acum} peças boas na semana, todos os modelos.`;
-  } else {
-    const p={qtd:q, etapa:form.etapa, maquina:$('maquina').value,
-      horasPeca:$('horas') ? +$('horas').value||0 : 0,
-      hMaq:$('hMaq') ? +$('hMaq').value||0 : 0,
-      hOp:$('hOp') ? +$('hOp').value||0 : 0,
-      hPint:$('hPint') ? +$('hPint').value||0 : 0};
-    const totalHoras=q*(p.horasPeca+p.hMaq+p.hOp+p.hPint);
-    el.innerHTML = `<b>Prévia:</b> ${totalHoras.toFixed(1)}h<br>
-      <span class="big">Custo: ${fmt(custoRetrabalho(p))}</span>`;
-  }
-}
-async function salvarLanc(outra){
+      horas =
+      async function salvarLanc(outra){
   const base={};
   base.id=Date.now();
   base.data=$('data').value;
@@ -673,13 +537,18 @@ function bases(){
     <label>Encargos (%)</label>
     <input type="number" step="0.1" min="0" id="encargosOp"
       value="${S.empresaPerdas.encargos || 0}">
+    <label>Horas trabalhadas no mês</label>
+    <input type="number" step="1" min="1" id="horasMes"
+      value="${S.empresaPerdas.horasMes || 220}">
     <p>Custo atual: <b>${fmt(custoOperador())}/h</b></p></div>
     ${S.pecas.map((p,i)=>`<div class="card"><h3>Ficha</h3>
       <label>Nome do modelo</label>
       <input type="text" id="nomeModelo-${i}" value="${esc(p.modelo)}">
-      ${etapasPorTipo.producao.map(et=>`<label>${et}, acumulado (R$)</label>
+      <p class="label">Custo de cada etapa separado. O aplicativo soma até a etapa da perda.</p>
+      ${etapasPorTipo.producao.map(et=>`<label>${et}, custo da etapa (R$)</label>
         <input type="number" step="0.01" min="0" id="ficha-${i}-${et}"
-          value="${custoEtapa(p,et)}">`).join('')}
+          value="${+p.etapas[et]||0}">`).join('')}
+      <p>Acumulado até Pintura: <b>${fmt(custoEtapa(p,'Pintura'))}</b></p>
       <button class="sec" onclick="window.print()">Imprimir / PDF</button>
       <button class="red" onclick="excluirModelo(${i})">Apagar esta ficha</button></div>`).join('')}
     <button class="sec" onclick="novoModelo()">+ Novo modelo</button>
@@ -699,6 +568,7 @@ async function salvarBases(){
   S.maquinas.forEach((m,i)=>{ m.custoHora=+$('maq-'+i).value||0; delete m.exemplo; });
   S.empresaPerdas.salarioOperador=+$('salarioOp').value||0;
   S.empresaPerdas.encargos=+$('encargosOp').value||0;
+  S.empresaPerdas.horasMes=+$('horasMes').value||220;
   S.pecas.forEach((p,i)=>{
     p.modelo=$('nomeModelo-'+i).value.trim() || p.modelo;
     const novas={};
@@ -713,8 +583,8 @@ async function salvarBases(){
       .split(',').map(x=>x.trim()).filter(x=>x);
   });
   if(await salvar()){ alert('Bases salvas.'); render(); }
-}
-async function novoModelo(){
+      }
+      async function novoModelo(){
   const nome=prompt('Nome do novo modelo:');
   if(!nome) return;
   const etapas={};
@@ -758,15 +628,27 @@ function relatorios(){
   const qtd=S.perdas.reduce((a,p)=>a+p.qtd,0);
   const valor=S.perdas.reduce((a,p)=>a+valorPerda(p),0);
   const texto=`Relatório semanal de perdas, ${empresa.nome}: ${qtd} peças, ${fmt(valor)}.`;
+  const telAtual=(S.empresaPerdas.telDiretor||'').replace(/^55/,'');
   app.innerHTML = `<h2>Relatórios</h2><div class="card"><h3>Semanal</h3>
     <p>${esc(texto)}</p>
     <p class="label">Semana 1 sem comparativo, depois comparando com as anteriores do mês.
     Mensal compara meses, anual mostra os 12 meses.</p>
+    <label>Celular do diretor (com DDD)</label>
+    <input type="tel" inputmode="tel" id="telDiretor" value="${esc(telAtual)}"
+      placeholder="Ex: 11999990009">
+    <button class="sec" onclick="salvarTelDiretor()">Salvar número</button>
     <button class="sec" onclick="window.print()">Imprimir / PDF</button>
     <a class="btn green" target="_blank"
        href="https://wa.me/${esc(S.empresaPerdas.telDiretor)}?text=${encodeURIComponent(texto)}">
        Enviar à diretoria no WhatsApp</a>
     <button onclick="exportar()">Exportar planilha para a diretoria</button></div>`;
+}
+async function salvarTelDiretor(){
+  let tel=$('telDiretor').value.replace(/\D/g,'');
+  if(!tel) return alert('Escreve o número primeiro.');
+  if(!tel.startsWith('55')) tel='55'+tel;
+  S.empresaPerdas.telDiretor=tel;
+  if(await salvar()){ alert('Número salvo.'); render(); }
 }
 function exportar(){
   const linhas=[['data','modelo','etapa','motivo','quantidade','custo_acumulado','valor_total']];
