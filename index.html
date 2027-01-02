@@ -443,8 +443,10 @@ function planos(){
 function dashPerdas(){
   const qtd=S.perdas.reduce((a,p)=>a+p.qtd,0);
   const valor=S.perdas.reduce((a,p)=>a+valorPerda(p),0);
+  const valorRetrab=S.retrabalhos.reduce((a,p)=>a+custoRetrabalho(p),0);
   const horasParada=S.paradas.reduce((a,p)=>a+(+p.horas||0),0);
   const valorParada=S.paradas.reduce((a,p)=>a+custoParada(p),0);
+  const total=valor+valorRetrab+valorParada;
   const etapas=etapasPorTipo.perda.map(et=>{
     const prod=S.producao.filter(p=>p.etapa===et).reduce((a,p)=>a+p.qtd,0);
     const perd=S.perdas.filter(p=>p.etapa===et).reduce((a,p)=>a+p.qtd,0);
@@ -452,11 +454,16 @@ function dashPerdas(){
   });
   const rank={};
   S.perdas.forEach(p=>rank[p.motivo]=(rank[p.motivo]||0)+p.qtd);
-  app.innerHTML=`<h2>Semana atual</h2><div class="grid">
+  app.innerHTML=`<h2>Semana atual</h2>
+    <div class="card" style="background:#c0392b;color:#fff">
+      <div class="label" style="color:#fff">TOTAL GERAL DE PERDAS</div>
+      <div class="big">${fmt(total)}</div>
+      <p>Perdas ${fmt(valor)} + Retrabalho ${fmt(valorRetrab)} + Máquina parada ${fmt(valorParada)}</p></div>
+    <div class="grid">
     <div class="card"><div class="label">Peças perdidas</div><div class="big">${qtd}</div></div>
-    <div class="card"><div class="label">Valor perdido</div><div class="big">${fmt(valor)}</div></div>
-    <div class="card"><div class="label">Máquina parada</div><div class="big">${horasParada.toFixed(1)}h</div></div>
-    <div class="card"><div class="label">Custo da parada</div><div class="big">${fmt(valorParada)}</div></div></div>
+    <div class="card"><div class="label">Valor das perdas</div><div class="big">${fmt(valor)}</div></div>
+    <div class="card"><div class="label">Retrabalho</div><div class="big">${fmt(valorRetrab)}</div></div>
+    <div class="card"><div class="label">Máquina parada</div><div class="big">${horasParada.toFixed(1)}h</div></div></div>
     <div class="card"><h3>Refugo por etapa, todos os modelos</h3>
     <table><tr><th>Etapa</th><th>Boas</th><th>Perdidas</th><th>%</th></tr>
     ${etapas.map(e=>`<tr><td>${e.et}</td><td>${e.prod}</td><td>${e.perd}</td><td><b>${e.pct.toFixed(1)}%</b></td></tr>`).join('')}
@@ -473,9 +480,14 @@ function trocarTipoLanc(t){
 function trocarEtapa(e){
   form.etapa=e;form.motivo=motivosDe(e)[0];render();
 }
+function selecionarMotivo(i){
+  form.motivo=motivosDe(form.etapa)[i];render();
+}
 function lancar(){
   if(!etapasPorTipo[form.tipo].includes(form.etapa))
     form.etapa=etapasPorTipo[form.tipo][0];
+  if(form.tipo==='perda'&&!motivosDe(form.etapa).includes(form.motivo))
+    form.motivo=motivosDe(form.etapa)[0];
   app.innerHTML=`<h2>Lançar</h2><div class="card">
     <button class="${form.tipo==='perda'?'red':''}" onclick="trocarTipoLanc('perda')">Apontar Perda</button>
     <button class="${form.tipo==='producao'?'green':''}" onclick="trocarTipoLanc('producao')">Apontar Produção</button>
@@ -575,9 +587,9 @@ function formulario(){
       <label>Modelo</label><select id="modelo" onchange="previa()">${modelos}</select>
       ${botoesEtapa()}
       ${form.tipo==='perda'
-        ?`<label>Motivo</label><div class="row">`+motivosDe(form.etapa).map(m=>
+        ?`<label>Motivo</label><div class="row">`+motivosDe(form.etapa).map((m,i)=>
             `<button class="${form.motivo===m?'sel':'sec'}"
-               onclick="form.motivo='${m}';render()">${esc(m)}</button>`).join('')+`</div>`
+               onclick="selecionarMotivo(${i})">${esc(m)}</button>`).join('')+`</div>`
         :''}
       <label>Quantidade</label><input type="number" id="qtd" value="1" oninput="previa()">
       <div class="card" id="previa"></div>
@@ -762,14 +774,14 @@ async function zerarLancamentos(){
 function relatorios(){
   const qtd=S.perdas.reduce((a,p)=>a+p.qtd,0);
   const valor=S.perdas.reduce((a,p)=>a+valorPerda(p),0);
+  const valorRetrab=S.retrabalhos.reduce((a,p)=>a+custoRetrabalho(p),0);
   const horasParada=S.paradas.reduce((a,p)=>a+(+p.horas||0),0);
   const valorParada=S.paradas.reduce((a,p)=>a+custoParada(p),0);
-  const texto=`Relatório semanal de perdas, ${empresa.nome}: ${qtd} peças, ${fmt(valor)}. Máquina parada: ${horasParada.toFixed(1)}h, ${fmt(valorParada)}.`;
+  const total=valor+valorRetrab+valorParada;
+  const texto=`Relatório semanal, ${empresa.nome}: TOTAL DE PERDAS ${fmt(total)} (perdas ${qtd} peças ${fmt(valor)}, retrabalho ${fmt(valorRetrab)}, máquina parada ${horasParada.toFixed(1)}h ${fmt(valorParada)}).`;
   const telAtual=(S.empresaPerdas.telDiretor||'').replace(/^55/,'');
   app.innerHTML=`<h2>Relatórios</h2><div class="card"><h3>Semanal</h3>
     <p>${esc(texto)}</p>
-    <p class="label">Semana 1 sem comparativo, depois comparando com as anteriores do mês.
-    Mensal compara meses, anual mostra os 12 meses.</p>
     <label>Celular do diretor (com DDD)</label>
     <input type="tel" inputmode="tel" id="telDiretor" value="${esc(telAtual)}"
       placeholder="Ex: 11999990009">
