@@ -556,7 +556,7 @@ function dashPerdas(){
   const horasParada=paradas.reduce((a,p)=>a+(+p.horas||0),0);
   const valorParada=paradas.reduce((a,p)=>a+custoParada(p),0);
   const total=valor+valorRetrab+valorParada;
-  const etapas=etapasDe('perda').map(et=>{
+  const etapas=etapasDe('producao').concat(['Garantia']).map(et=>{
     const prod=producao.filter(p=>p.etapa===et).reduce((a,p)=>a+p.qtd,0);
     const perd=perdas.filter(p=>p.etapa===et).reduce((a,p)=>a+p.qtd,0);
     return{et,prod,perd,pct:(prod+perd)?perd/(prod+perd)*100:0};
